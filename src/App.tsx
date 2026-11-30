@@ -91,7 +91,7 @@ export default function App() {
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
 
   const [formValues, setFormValues] = useState<FormStateValues>(() => ({
-    xPed: '', // preenchido com o próximo BoletoExternaNN livre ao abrir "Gerar boleto"
+    xPed: '', // preenchido com o próximo BOLETOEXTERNANN livre ao abrir "Gerar boleto"
     clienteDoc: '',
     valorRaw: '150,00',
     vencYmd: getInitialVencYmd(),
@@ -176,7 +176,9 @@ export default function App() {
 
   const toFormInputs = useCallback((vals: FormStateValues): FormInputs => {
     return {
-      xPed: vals.xPed.trim(),
+      // O Compy grava o xPed em MAIÚSCULAS e a busca do ws.Pedido diferencia caixa:
+      // normalizamos aqui para pré-checagem, gravação, conferência e título usarem o mesmo valor.
+      xPed: vals.xPed.trim().toUpperCase(),
       docInfo: validateCpfCnpj(vals.clienteDoc),
       valorRaw: vals.valorRaw,
       valorNum: parseValorBR(vals.valorRaw),
@@ -213,7 +215,7 @@ export default function App() {
     []
   );
 
-  // Numeração sequencial da emissão externa: BoletoExterna01, 02, ... (próximo livre no Compy)
+  // Numeração sequencial da emissão externa: BOLETOEXTERNA01, 02, ... (próximo livre no Compy)
   const [gerandoXPed, setGerandoXPed] = useState(false);
   const [xPedErro, setXPedErro] = useState(false);
   const xPedAbortRef = useRef<AbortController | null>(null);
@@ -231,7 +233,7 @@ export default function App() {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg !== 'USER_ABORT') {
         setXPedErro(true);
-        notify(`Não foi possível gerar o número BoletoExterna: ${msg}`, 'danger');
+        notify(`Não foi possível gerar o número BOLETOEXTERNA: ${msg}`, 'danger');
       }
     } finally {
       if (xPedAbortRef.current === controller) {
@@ -828,7 +830,7 @@ export default function App() {
     }
   }, [formValues, isRunning, toFormInputs, avancarXPedExterna]);
 
-  // Ao abrir "Gerar boleto" sem número, busca o próximo BoletoExternaNN livre (uma vez; em erro, só pelo botão).
+  // Ao abrir "Gerar boleto" sem número, busca o próximo BOLETOEXTERNANN livre (uma vez; em erro, só pelo botão).
   useEffect(() => {
     if (activeSection === 'generate' && !formValues.xPed && !gerandoXPed && !xPedErro && !isRunning) {
       gerarXPedExterna();

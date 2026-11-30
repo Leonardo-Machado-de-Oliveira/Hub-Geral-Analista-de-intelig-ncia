@@ -46,7 +46,7 @@ interface OrderOperationPageProps {
   currentExecution: ExecutionRecord | null;
   onChangeField: <K extends keyof FormStateValues>(key: K, value: FormStateValues[K]) => void;
   onRegenerateXPed: () => void;
-  /** Buscando o próximo BoletoExternaNN livre no Compy. */
+  /** Buscando o próximo BOLETOEXTERNANN livre no Compy. */
   xPedGerando?: boolean;
   onSubmitGenerate: () => void;
   onSubmitQuery: () => void;
@@ -145,7 +145,7 @@ export function OrderOperationPage({
                     required
                     value={formValues.xPed}
                     onChange={(e) => onChangeField('xPed', e.target.value)}
-                    placeholder={xPedGerando ? 'Gerando número...' : 'BoletoExterna01'}
+                    placeholder={xPedGerando ? 'Gerando número...' : 'BOLETOEXTERNA01'}
                     className={`flex-1 rounded-lg border px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 ${
                       fieldErrors.xPed
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
@@ -156,7 +156,7 @@ export function OrderOperationPage({
                     type="button"
                     onClick={onRegenerateXPed}
                     disabled={xPedGerando}
-                    title="Buscar o próximo BoletoExterna livre no Compy"
+                    title="Buscar o próximo BOLETOEXTERNA livre no Compy"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {xPedGerando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}

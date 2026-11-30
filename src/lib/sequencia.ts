@@ -3,11 +3,11 @@ import { callCompy, isNenhumPedidoEncontrado } from '@/src/lib/compy';
 
 // =========================================================================
 // NUMERAÇÃO SEQUENCIAL DE PEDIDOS (prefixo + número), verificada no Compy
-// Usada por: BoletoExterna01, 02, ... e MIDIAAVULSA35409, ...
+// Usada por: BOLETOEXTERNA01, 02, ... e MIDIAAVULSA35409, ...
 // =========================================================================
 
 export interface SequenciaDef {
-  /** Texto fixo antes do número (ex.: "BoletoExterna"). */
+  /** Texto fixo antes do número (ex.: "BOLETOEXTERNA"). */
   prefixo: string;
   /** Chave do localStorage com o último número usado neste navegador. */
   storageKey: string;
@@ -25,7 +25,7 @@ export function formatSequencia(def: SequenciaDef, numero: number): string {
 
 /** Extrai o número de um xPed desta sequência (null se não pertencer a ela). */
 export function parseSequencia(def: SequenciaDef, xPed: string): number | null {
-  if (!xPed.startsWith(def.prefixo)) return null;
+  if (!xPed.toUpperCase().startsWith(def.prefixo.toUpperCase())) return null;
   const resto = xPed.slice(def.prefixo.length);
   return /^\d+$/.test(resto) ? Number(resto) : null;
 }
@@ -81,9 +81,13 @@ export async function encontrarProximoLivre(
   );
 }
 
-/** Sequência dos pedidos da emissão de boleto externa: BoletoExterna01, 02, ... */
+/**
+ * Sequência dos pedidos da emissão de boleto externa: BOLETOEXTERNA01, 02, ...
+ * Em MAIÚSCULAS porque o Compy grava o xPed assim e o ws.Pedido diferencia caixa
+ * (buscar "BOLETOEXTERNA01" não encontra o pedido gravado como "BOLETOEXTERNA01").
+ */
 export const SEQ_BOLETO_EXTERNA: SequenciaDef = {
-  prefixo: 'BoletoExterna',
+  prefixo: 'BOLETOEXTERNA',
   storageKey: 'safetitulo_externa_ultimo_v1',
   ultimoConhecido: 0,
   digitos: 2,
