@@ -109,7 +109,8 @@ export function parseBulkInput(text: string): BulkParseResult {
       return;
     }
 
-    const xPed = parts[0];
+    // O Compy grava o xPed em MAIÚSCULAS e o ws.Pedido diferencia caixa.
+    const xPed = parts[0].toUpperCase();
     let valorRaw = '';
     let docRaw = '';
     if (parts.length === 3) {
@@ -194,7 +195,7 @@ export function buildCorrecaoValorPayload(
   novoValor: number
 ): Record<string, unknown> {
   if (!pedido) throw new Error('Pedido sem dados na resposta do Compy.');
-  if (String(pedido.xPed) !== xPed) {
+  if (String(pedido.xPed).toUpperCase() !== xPed.toUpperCase()) {
     throw new Error(`Resposta do Compy veio para outro pedido (${String(pedido.xPed)}).`);
   }
 
