@@ -141,7 +141,11 @@ Tela no grupo **Soluções via API** que gera pedido MIDIAAVULSA e boleto para T
 - **Alterados:** `src/App.tsx` (o fluxo de criação virou `runCreateFlowCore(override?)`; sem argumento, a emissão de títulos funciona como antes), `src/types/compy.ts` (`NavSection`/`OperationMode` com `midia_avulsa`, campo `produto` na execução e no histórico), `Sidebar.tsx`, `TopBar.tsx`, `HistoryPage.tsx`, `OverviewPage.tsx` (rótulos e filtro).
 - Sem rota nova no Express e sem dependência nova.
 
-### Composição (regra de negócio, 1 UN por item)
+### Vários produtos no mesmo boleto
+
+Na tela, marque um ou mais produtos (TOKEN, CARTÃO, LEITORA) e ajuste a quantidade de cada um (1 a 20). Todos vão no mesmo pedido MIDIAAVULSA e no mesmo boleto. Os componentes de cada produto são multiplicados pela quantidade, e o mesmo código aparece uma vez só, com a quantidade somada (`qCom`). Ex.: 2× TOKEN + CARTÃO + LEITORA → Token 2, Middleware Token 2, Cartão 1, Middleware Cartão 1, Leitora 1. O histórico mostra a seleção (ex.: "Mídia avulsa · 2× TOKEN + CARTÃO + LEITORA").
+
+### Composição de cada produto (regra de negócio, 1 UN por unidade vendida)
 
 | Produto | Itens (cProd) |
 | --- | --- |

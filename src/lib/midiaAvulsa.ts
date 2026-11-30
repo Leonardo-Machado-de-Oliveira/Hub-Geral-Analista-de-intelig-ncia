@@ -26,7 +26,7 @@ export interface MidiaProduto {
   componentes: MidiaComponente[];
 }
 
-/** Composição definida pela regra de negócio. Quantidade sempre 1 UN por item. */
+/** Composição de 1 unidade de cada produto (regra de negócio). */
 export const MIDIA_PRODUTOS: MidiaProduto[] = [
   {
     id: 'TOKEN',
@@ -53,6 +53,44 @@ export const MIDIA_PRODUTOS: MidiaProduto[] = [
 
 export function getMidiaProduto(id: MidiaProdutoId | ''): MidiaProduto | null {
   return MIDIA_PRODUTOS.find((p) => p.id === id) ?? null;
+}
+
+// -------------------------------------------------------------------------
+// Seleção de vários produtos no mesmo pedido/boleto
+// Ex.: CARTÃO + LEITORA, CARTÃO + TOKEN, 2× TOKEN.
+// -------------------------------------------------------------------------
+export const MIDIA_QTD_MAX = 20;
+
+/** Quantidade de cada produto escolhido (0 ou ausente = não incluído). */
+export type MidiaSelecao = Partial<Record<MidiaProdutoId, number>>;
+
+export function produtosSelecionados(selecao: MidiaSelecao): Array<{ produto: MidiaProduto; qtd: number }> {
+  return MIDIA_PRODUTOS.map((produto) => ({ produto, qtd: Math.floor(Number(selecao[produto.id]) || 0) })).filter(
+    (x) => x.qtd > 0
+  );
+}
+
+/**
+ * Itens do pedido: componentes de cada produto multiplicados pela quantidade.
+ * O mesmo código (cProd) aparece uma vez só, com as quantidades somadas.
+ */
+export function montarComponentes(selecao: MidiaSelecao): MidiaComponente[] {
+  const porCodigo = new Map<number, MidiaComponente>();
+  for (const { produto, qtd } of produtosSelecionados(selecao)) {
+    for (const c of produto.componentes) {
+      const atual = porCodigo.get(c.cProd);
+      if (atual) atual.qCom += c.qCom * qtd;
+      else porCodigo.set(c.cProd, { ...c, qCom: c.qCom * qtd });
+    }
+  }
+  return [...porCodigo.values()];
+}
+
+/** Rótulo para histórico e acompanhamento: "CARTÃO + LEITORA", "2× TOKEN + CARTÃO". */
+export function rotuloSelecao(selecao: MidiaSelecao): string {
+  return produtosSelecionados(selecao)
+    .map(({ produto, qtd }) => (qtd > 1 ? `${qtd}× ${produto.label}` : produto.label))
+    .join(' + ');
 }
 
 // -------------------------------------------------------------------------
@@ -172,8 +210,8 @@ export interface MidiaComposicao {
   precoPeloErp: boolean;
 }
 
-export function calcularComposicao(produto: MidiaProduto, precos: MidiaPrecos): MidiaComposicao {
-  const itens = produto.componentes.map((c) => {
+export function calcularComposicao(componentes: MidiaComponente[], precos: MidiaPrecos): MidiaComposicao {
+  const itens = componentes.map((c) => {
     const p = precos[String(c.cProd)];
     const vUnCom = Number.isFinite(p) ? p : null;
     return {
@@ -240,7 +278,7 @@ export function buildMidiaSavePedidoPayload(inp: MidiaPedidoInput) {
 export function validateMidiaPedido(inp: {
   xPed: string;
   docInfo: DocValidationResult;
-  produto: MidiaProduto | null;
+  componentes: MidiaComponente[];
   composicao: MidiaComposicao | null;
   vencYmd: string;
 }): { ok: boolean; errors: string[] } {
@@ -252,14 +290,14 @@ export function validateMidiaPedido(inp: {
   if (!inp.docInfo.valid) {
     errors.push(inp.docInfo.error || 'CPF/CNPJ do cliente inválido.');
   }
-  if (!inp.produto) {
-    errors.push('Selecione o produto (TOKEN, CARTÃO ou LEITORA).');
-  } else if (!inp.composicao || inp.composicao.itens.length !== inp.produto.componentes.length) {
-    errors.push('Composição do produto não carregada.');
+  if (inp.componentes.length === 0) {
+    errors.push('Selecione ao menos um produto (TOKEN, CARTÃO ou LEITORA).');
+  } else if (!inp.composicao || inp.composicao.itens.length !== inp.componentes.length) {
+    errors.push('Composição do pedido não carregada.');
   } else {
     for (const i of inp.composicao.itens) {
       if (!Number.isInteger(i.cProd) || i.cProd <= 0) errors.push(`Código de produto inválido: ${i.cProd}.`);
-      if (i.qCom !== 1) errors.push(`Quantidade inválida para ${i.nome}.`);
+      if (!Number.isInteger(i.qCom) || i.qCom < 1) errors.push(`Quantidade inválida para ${i.nome}.`);
     }
   }
 

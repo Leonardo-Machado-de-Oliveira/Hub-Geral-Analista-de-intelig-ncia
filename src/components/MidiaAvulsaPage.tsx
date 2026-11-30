@@ -5,6 +5,8 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  Minus,
+  Plus,
   RefreshCw,
   Send,
   Square,
@@ -23,10 +25,12 @@ import {
 } from '@/src/lib/compy';
 import {
   MIDIA_PRODUTOS,
+  MIDIA_QTD_MAX,
   buildMidiaSavePedidoPayload,
   calcularComposicao,
   encontrarProximoMidiaLivre,
-  getMidiaProduto,
+  montarComponentes,
+  rotuloSelecao,
   loadMidiaParams,
   loadMidiaPrecos,
   saveMidiaParams,
@@ -35,6 +39,7 @@ import {
   validateMidiaPedido,
   type MidiaParams,
   type MidiaProdutoId,
+  type MidiaSelecao,
 } from '@/src/lib/midiaAvulsa';
 import type { CreateFlowOverride } from '@/src/App';
 import { ExecutionStepper } from '@/src/components/ExecutionStepper';
@@ -87,7 +92,7 @@ export function MidiaAvulsaPage({
 
   // Formulário
   const [clienteDoc, setClienteDoc] = useState('');
-  const [produtoId, setProdutoId] = useState<MidiaProdutoId | ''>('');
+  const [selecao, setSelecao] = useState<MidiaSelecao>({});
   const [vencYmd, setVencYmd] = useState(vencimentoPadrao);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -101,8 +106,17 @@ export function MidiaAvulsaPage({
   const [params, setParams] = useState<MidiaParams>(loadMidiaParams);
 
   const docInfo = useMemo(() => validateCpfCnpj(clienteDoc), [clienteDoc]);
-  const produto = getMidiaProduto(produtoId);
-  const composicao = useMemo(() => (produto ? calcularComposicao(produto, precos) : null), [produto, precos]);
+  const componentes = useMemo(() => montarComponentes(selecao), [selecao]);
+  const rotulo = rotuloSelecao(selecao);
+  const composicao = useMemo(
+    () => (componentes.length > 0 ? calcularComposicao(componentes, precos) : null),
+    [componentes, precos]
+  );
+
+  const setQtd = (id: MidiaProdutoId, qtd: number) => {
+    const n = Math.max(0, Math.min(MIDIA_QTD_MAX, Math.floor(qtd) || 0));
+    setSelecao((prev) => ({ ...prev, [id]: n }));
+  };
 
   const gerarNumero = useCallback(async () => {
     numeroAbortRef.current?.abort();
@@ -159,13 +173,13 @@ export function MidiaAvulsaPage({
   };
 
   const validar = () =>
-    validateMidiaPedido({ xPed, docInfo, produto, composicao, vencYmd });
+    validateMidiaPedido({ xPed, docInfo, componentes, composicao, vencYmd });
 
   const handleSubmit = () => {
     if (isRunning || buscandoNumero) return;
     const val = validar();
     setErrors(val.errors);
-    if (!val.ok || !produto || !composicao || numero === null) return;
+    if (!val.ok || !composicao || numero === null) return;
 
     const savePayload = buildMidiaSavePedidoPayload({ xPed, docInfo, composicao, vencYmd, params });
     const numeroUsado = numero;
@@ -179,8 +193,8 @@ export function MidiaAvulsaPage({
       vencYmd,
       cProd: composicao.itens[0].cProd,
       cProdRaw: String(composicao.itens[0].cProd),
-      qCom: 1,
-      qComRaw: '1',
+      qCom: composicao.itens[0].qCom,
+      qComRaw: String(composicao.itens[0].qCom),
       codigoObjetivo: params.codigoObjetivo,
       codigoClassificacao: '',
       codigoCobranca: params.codigoCobranca,
@@ -192,7 +206,7 @@ export function MidiaAvulsaPage({
       inp,
       savePayload,
       valorEsperado: composicao.total,
-      produto: produto.label,
+      produto: rotulo,
       validate: validar,
       onPedidoGravado: () => {
         saveUltimoMidia(numeroUsado);
@@ -332,26 +346,84 @@ export function MidiaAvulsaPage({
               Produto e Vencimento
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <label htmlFor="midia-produto" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">
-                  Produto <span className="text-red-600 dark:text-red-400">*</span>
-                </label>
-                <select
-                  id="midia-produto"
-                  value={produtoId}
-                  onChange={(e) => setProdutoId(e.target.value as MidiaProdutoId | '')}
-                  disabled={isRunning}
-                  className={inputCls}
-                >
-                  <option value="">Selecione...</option>
-                  {MIDIA_PRODUTOS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                <span className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]">
+                  Produtos <span className="text-red-600 dark:text-red-400">*</span>
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Marque um ou mais; todos vão no mesmo pedido e boleto.
+                </span>
               </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {MIDIA_PRODUTOS.map((p) => {
+                  const qtd = selecao[p.id] ?? 0;
+                  const ativo = qtd > 0;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`rounded-xl border px-3.5 py-3 transition-colors ${
+                        ativo
+                          ? 'border-[#0057B8] dark:border-blue-500 bg-[#0057B8]/5 dark:bg-blue-500/10'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A]'
+                      }`}
+                    >
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={ativo}
+                          disabled={isRunning}
+                          onChange={(e) => setQtd(p.id, e.target.checked ? 1 : 0)}
+                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-[#0057B8] focus:ring-[#0057B8]"
+                        />
+                        <span className="text-sm font-semibold text-[#1E293B] dark:text-[#F8FAFC]">{p.label}</span>
+                      </label>
+                      <p className="mt-1 pl-6.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {p.componentes.map((c) => c.nome).join(' + ')}
+                      </p>
+                      {ativo && (
+                        <div className="mt-2.5 flex items-center gap-2 pl-6.5">
+                          <button
+                            type="button"
+                            aria-label={`Diminuir ${p.label}`}
+                            disabled={isRunning}
+                            onClick={() => setQtd(p.id, qtd - 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#334155] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            max={MIDIA_QTD_MAX}
+                            value={qtd}
+                            disabled={isRunning}
+                            onChange={(e) => setQtd(p.id, Number(e.target.value))}
+                            aria-label={`Quantidade de ${p.label}`}
+                            className="h-7 w-14 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] text-center font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#0057B8]/20"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Aumentar ${p.label}`}
+                            disabled={isRunning || qtd >= MIDIA_QTD_MAX}
+                            onClick={() => setQtd(p.id, qtd + 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#334155] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">un.</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {rotulo && (
+                <p className="mt-1.5 text-xs font-medium text-[#0057B8] dark:text-blue-400">Selecionado: {rotulo}</p>
+              )}
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="midia-venc" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">
                   Vencimento do boleto <span className="text-red-600 dark:text-red-400">*</span>
@@ -430,7 +502,7 @@ export function MidiaAvulsaPage({
                     Preço unitário por item (R$)
                   </p>
                   <p className="text-xs text-slate-500 dark:text-[#CBD5E1] mb-3">
-                    Deixe em branco para o Compy aplicar a tabela de preços. Só preencha se a gravação via API vier sem valor. O preço só é enviado quando todos os itens do produto estão preenchidos.
+                    Deixe em branco para o Compy aplicar a tabela de preços. Só preencha se a gravação via API vier sem valor. O preço só é enviado quando todos os itens selecionados estão preenchidos.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {MIDIA_PRODUTOS.flatMap((p) => p.componentes).map((c) => (
