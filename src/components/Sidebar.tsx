@@ -1,11 +1,9 @@
-import { Fragment } from 'react';
 import {
   Activity,
-  FilePlus2,
   History,
-  Package,
-  LayoutDashboard,
+  Home,
   PencilLine,
+  Rocket,
   Search,
   Settings,
   ShieldCheck,
@@ -16,7 +14,9 @@ import { extractConfigHost } from '@/src/lib/compy';
 
 interface SidebarProps {
   activeSection: NavSection;
+  emissionsHubOpen: boolean;
   onNavigate: (section: NavSection) => void;
+  onOpenEmissionsHub: () => void;
   config: CompyConfig;
   connectionState: CompyConnectionState;
   onOpenConfig: () => void;
@@ -24,31 +24,61 @@ interface SidebarProps {
   onCloseMobile: () => void;
 }
 
-type NavGroup = 'monitor' | 'solucoes';
+type SidebarItem =
+  | {
+      kind: 'section';
+      id: NavSection;
+      label: string;
+      icon: typeof Home;
+    }
+  | {
+      kind: 'hub';
+      id: 'emissions_hub';
+      label: string;
+      icon: typeof Rocket;
+    }
+  | {
+      kind: 'action';
+      id: 'config_action';
+      label: string;
+      icon: typeof Settings;
+    };
 
-const GROUP_LABELS: Record<NavGroup, string> = {
-  monitor: 'Operações e Monitoramento',
-  solucoes: 'Soluções via API',
-};
-
-const NAV_ITEMS: Array<{
-  id: NavSection;
-  label: string;
-  icon: typeof LayoutDashboard;
-  group: NavGroup;
-}> = [
-  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard, group: 'monitor' },
-  { id: 'generate', label: 'Gerar boleto', icon: FilePlus2, group: 'monitor' },
-  { id: 'query', label: 'Consultar título', icon: Search, group: 'monitor' },
-  { id: 'history', label: 'Histórico de operações', icon: History, group: 'monitor' },
-  { id: 'diagnostics', label: 'Diagnósticos e logs', icon: Activity, group: 'monitor' },
-  { id: 'midia_avulsa', label: 'Venda avulsa de mídias', icon: Package, group: 'solucoes' },
-  { id: 'bulk_correcao', label: 'Correção de pedidos em massa', icon: PencilLine, group: 'solucoes' },
+const NAV_GROUPS: Array<{ label: string; items: SidebarItem[] }> = [
+  {
+    label: 'Principal',
+    items: [
+      { kind: 'section', id: 'overview', label: 'Visão Geral', icon: Home },
+      { kind: 'hub', id: 'emissions_hub', label: 'Hub de Emissões', icon: Rocket },
+      { kind: 'section', id: 'query', label: 'Consulta de Títulos', icon: Search },
+      { kind: 'section', id: 'history', label: 'Histórico de Operações', icon: History },
+    ],
+  },
+  {
+    label: 'Soluções em Massa',
+    items: [
+      {
+        kind: 'section',
+        id: 'bulk_correcao',
+        label: 'Correção de Pedidos em Massa',
+        icon: PencilLine,
+      },
+    ],
+  },
+  {
+    label: 'Sistema',
+    items: [
+      { kind: 'section', id: 'diagnostics', label: 'Diagnósticos e Logs', icon: Activity },
+      { kind: 'action', id: 'config_action', label: 'Configurações', icon: Settings },
+    ],
+  },
 ];
 
 export function Sidebar({
   activeSection,
+  emissionsHubOpen,
   onNavigate,
+  onOpenEmissionsHub,
   config,
   connectionState,
   onOpenConfig,
@@ -56,21 +86,23 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const host = extractConfigHost(config);
+  const isInEmissionsFlow =
+    emissionsHubOpen || activeSection === 'generate' || activeSection === 'midia_avulsa';
 
   const navContent = (
-    <div className="flex h-full flex-col bg-[#002855] text-slate-100 select-none">
+    <div className="flex h-full flex-col bg-white dark:bg-[#020817] text-[#1E293B] dark:text-[#F8FAFC] select-none transition-colors">
       {/* Brand Header */}
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 px-5 py-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#003366] shadow-sm">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0057B8] dark:bg-[#2563EB] text-white shadow-xs">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="font-display text-sm font-bold tracking-tight text-white truncate">
-              Safeweb ERP
+            <div className="font-display text-sm font-bold tracking-tight text-[#1E293B] dark:text-[#F8FAFC] truncate">
+              Hub Geral
             </div>
-            <div className="text-[11px] text-sky-200/80 truncate">
-              Hub de Soluções via API
+            <div className="text-[11px] text-slate-500 dark:text-[#CBD5E1]/80 truncate">
+              Analista de Inteligência · Safeweb
             </div>
           </div>
         </div>
@@ -78,61 +110,78 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Fechar menu"
-          className="lg:hidden rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          className="lg:hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[#334155] dark:hover:text-white cursor-pointer"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto" aria-label="Menu principal">
-        {NAV_ITEMS.map((item, idx) => {
-          const Icon = item.icon;
-          const active = activeSection === item.id;
-          const showGroupHeading = idx === 0 || NAV_ITEMS[idx - 1].group !== item.group;
-          return (
-            <Fragment key={item.id}>
-            {showGroupHeading && (
-              <div className={`px-3 pb-2 text-[11px] font-medium text-sky-200/60 ${idx === 0 ? '' : 'pt-4'}`}>
-                {GROUP_LABELS[item.group]}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                onNavigate(item.id);
+      <nav className="flex-1 space-y-5 px-3 py-5 overflow-y-auto wire-scroll" aria-label="Menu principal">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} className="space-y-1">
+            <div className="px-3 pb-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              {group.label}
+            </div>
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active =
+                item.kind === 'hub'
+                  ? isInEmissionsFlow
+                  : item.kind === 'section'
+                    ? !emissionsHubOpen && activeSection === item.id
+                    : false;
+
+              const handleClick = () => {
+                if (item.kind === 'hub') {
+                  onOpenEmissionsHub();
+                } else if (item.kind === 'action') {
+                  onOpenConfig();
+                } else {
+                  onNavigate(item.id);
+                }
                 onCloseMobile();
-              }}
-              className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors text-left cursor-pointer whitespace-nowrap ${
-                active
-                  ? 'bg-[#004b93] text-white shadow-sm ring-1 ring-white/15'
-                  : 'text-slate-200/85 hover:bg-white/8 hover:text-white'
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  active ? 'text-[#00a4e4]' : 'text-slate-300/80'
-                }`}
-              />
-              <span className="truncate">{item.label}</span>
-            </button>
-            </Fragment>
-          );
-        })}
+              };
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={handleClick}
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors text-left cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[#0057B8]/10 text-[#0057B8] font-semibold dark:bg-[#2563EB]/20 dark:text-blue-300'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-[#1E293B] dark:text-[#CBD5E1] dark:hover:bg-[#334155]/70 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active
+                        ? 'text-[#0057B8] dark:text-blue-400'
+                        : 'text-slate-400 dark:text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      {/* Bottom ERP Context & Settings */}
-      <div className="border-t border-white/10 p-3 space-y-2.5">
-        <div className="rounded-lg bg-white/5 px-3 py-2.5 border border-white/10">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-sky-200/75">
-            <span>Ambiente Compy (CORS)</span>
+      {/* Bottom ERP Context */}
+      <div className="border-t border-slate-200 dark:border-slate-800/80 p-3.5">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0F172A]/70 px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Compy (CORS)</span>
             <span
-              className={`font-medium ${
+              className={`font-semibold ${
                 connectionState.status === 'ok'
-                  ? 'text-emerald-300'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : connectionState.status === 'error' || connectionState.status === 'cors_error'
-                    ? 'text-red-300'
-                    : 'text-slate-300'
+                    ? 'text-red-700 dark:text-red-400'
+                    : 'text-slate-600 dark:text-slate-300'
               }`}
             >
               {connectionState.status === 'ok'
@@ -144,25 +193,16 @@ export function Sidebar({
                     : 'Aguardando'}
             </span>
           </div>
-          <div className="mt-1 font-mono text-xs text-white truncate" title={config.endpoint}>
+          <div
+            className="mt-1 font-mono text-xs font-medium text-[#1E293B] dark:text-[#F8FAFC] truncate"
+            title={config.endpoint}
+          >
             {host}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-300/80 truncate">
-            {config.domain} · licença {config.license} · usuário {config.user}
+          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            {config.domain} · lic. {config.license} · {config.user}
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            onOpenConfig();
-            onCloseMobile();
-          }}
-          className="w-full flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
-        >
-          <Settings className="h-3.5 w-3.5 shrink-0" />
-          Configurações do ERP
-        </button>
       </div>
     </div>
   );
@@ -170,7 +210,7 @@ export function Sidebar({
   return (
     <>
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-slate-200">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-slate-200 dark:border-slate-800">
         <div className="sticky top-0 h-screen w-64">{navContent}</div>
       </aside>
 
@@ -178,11 +218,11 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-[1px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl border-r border-slate-200 dark:border-slate-800">
             {navContent}
           </aside>
         </div>

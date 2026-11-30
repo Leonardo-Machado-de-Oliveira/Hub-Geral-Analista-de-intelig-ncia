@@ -16,23 +16,27 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
     >
       {toasts.map((t) => {
         const styleMap = {
-          success: 'border-emerald-200 bg-white text-slate-900',
-          danger: 'border-red-200 bg-white text-slate-900',
-          warning: 'border-amber-200 bg-white text-slate-900',
-          info: 'border-slate-200 bg-slate-900 text-white',
+          success:
+            'border-emerald-200 bg-white text-[#1E293B] dark:border-emerald-800/80 dark:bg-[#1E293B] dark:text-[#F8FAFC]',
+          danger:
+            'border-red-200 bg-white text-[#1E293B] dark:border-red-800/80 dark:bg-[#1E293B] dark:text-[#F8FAFC]',
+          warning:
+            'border-amber-200 bg-white text-[#1E293B] dark:border-amber-800/80 dark:bg-[#1E293B] dark:text-[#F8FAFC]',
+          info:
+            'border-slate-200 bg-white text-[#1E293B] dark:border-slate-700 dark:bg-[#1E293B] dark:text-[#F8FAFC]',
         };
         const iconMap = {
-          success: <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />,
-          danger: <XCircle className="h-4 w-4 text-red-600 shrink-0" />,
-          warning: <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />,
-          info: <Info className="h-4 w-4 text-sky-400 shrink-0" />,
+          success: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />,
+          danger: <XCircle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />,
+          warning: <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />,
+          info: <Info className="h-4 w-4 text-[#0057B8] dark:text-blue-400 shrink-0" />,
         };
 
         return (
           <div
             key={t.id}
             role="alert"
-            className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-3 shadow-lg text-xs font-medium ${styleMap[t.variant]}`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg text-xs font-medium transition-colors ${styleMap[t.variant]}`}
           >
             <div className="mt-0.5">{iconMap[t.variant]}</div>
             <div className="flex-1 leading-relaxed">{t.message}</div>
@@ -40,7 +44,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
               type="button"
               onClick={() => onDismiss(t.id)}
               aria-label="Fechar notificação"
-              className="opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+              className="text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

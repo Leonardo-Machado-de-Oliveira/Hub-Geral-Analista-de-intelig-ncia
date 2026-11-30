@@ -11,6 +11,7 @@ import type {
   NavSection,
   OperationMode,
   StepState,
+  ThemeMode,
   ToastItem,
 } from '@/src/types/compy';
 import {
@@ -63,6 +64,25 @@ import { OperationDetailsDrawer } from '@/src/components/OperationDetailsDrawer'
 import { ConfigModal } from '@/src/components/ConfigModal';
 import { PayloadModal } from '@/src/components/PayloadModal';
 import { ToastContainer } from '@/src/components/ToastContainer';
+import { EmissionsHubPage } from '@/src/components/EmissionsHubPage';
+
+const THEME_STORAGE_KEY = 'hubgeral_tema_v1';
+
+function getInitialTheme(): ThemeMode {
+  if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
+    return 'dark';
+  }
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Sem localStorage disponível: segue padrão claro
+  }
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
 
 /** Parâmetros para reaproveitar o fluxo de criação de pedido + título em outros módulos. */
 export interface CreateFlowOverride {
@@ -85,7 +105,37 @@ function getInitialVencYmd(): string {
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
+  const [emissionsHubOpen, setEmissionsHubOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Sem localStorage: mantém escolha na sessão atual
+    }
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const handleNavigateSection = useCallback((section: NavSection) => {
+    setEmissionsHubOpen(false);
+    setActiveSection(section);
+  }, []);
+
+  const handleOpenEmissionsHub = useCallback(() => {
+    setEmissionsHubOpen(true);
+    setMobileMenuOpen(false);
+  }, []);
 
   const [config, setConfig] = useState<CompyConfig>(() => loadConfig());
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
@@ -262,6 +312,7 @@ export default function App() {
       if (!xPed) return;
       handleFieldChange('xPed', xPed);
       if (activeSection === 'overview' || activeSection === 'history') {
+        setEmissionsHubOpen(false);
         setActiveSection('query');
       }
       notify(`xPed ${xPed} preenchido no formulário.`, 'info');
@@ -1203,10 +1254,12 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0F172A] text-[#1E293B] dark:text-[#F8FAFC] transition-colors">
       <Sidebar
         activeSection={activeSection}
-        onNavigate={setActiveSection}
+        emissionsHubOpen={emissionsHubOpen}
+        onNavigate={handleNavigateSection}
+        onOpenEmissionsHub={handleOpenEmissionsHub}
         config={config}
         connectionState={connectionState}
         onOpenConfig={() => setConfigModalOpen(true)}
@@ -1217,94 +1270,113 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar
           activeSection={activeSection}
+          emissionsHubOpen={emissionsHubOpen}
           connectionState={connectionState}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onTestConnection={testCompyConnection}
           onOpenConfig={() => setConfigModalOpen(true)}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          {activeSection === 'overview' && (
-            <OverviewPage
-              history={history}
-              config={config}
-              backendHealth={backendHealth}
-              connectionState={connectionState}
-              onNavigate={setActiveSection}
-              onCheckBackendHealth={checkBackendHealth}
-              onTestConnection={testCompyConnection}
-              onOpenConfig={() => setConfigModalOpen(true)}
-              onOpenDetails={handleOpenDetails}
-              onSelectXPed={handleSelectXPed}
+          {emissionsHubOpen ? (
+            <EmissionsHubPage
+              onSelectOperation={(section) => {
+                setEmissionsHubOpen(false);
+                setActiveSection(section);
+              }}
             />
-          )}
+          ) : (
+            <>
+              {activeSection === 'overview' && (
+                <OverviewPage
+                  history={history}
+                  config={config}
+                  backendHealth={backendHealth}
+                  connectionState={connectionState}
+                  onNavigate={handleNavigateSection}
+                  onOpenEmissionsHub={handleOpenEmissionsHub}
+                  onCheckBackendHealth={checkBackendHealth}
+                  onTestConnection={testCompyConnection}
+                  onOpenConfig={() => setConfigModalOpen(true)}
+                  onOpenDetails={handleOpenDetails}
+                  onSelectXPed={handleSelectXPed}
+                />
+              )}
 
-          {(activeSection === 'generate' || activeSection === 'query') && (
-            <OrderOperationPage
-              mode={activeSection}
-              formValues={formValues}
-              fieldErrors={fieldErrors}
-              config={config}
-              isRunning={isRunning}
-              currentExecution={currentExecution?.mode === 'midia_avulsa' ? null : currentExecution}
-              onChangeField={handleFieldChange}
-              onRegenerateXPed={handleRegenerateXPed}
-              xPedGerando={gerandoXPed}
-              onSubmitGenerate={runCreateAndFetchFlow}
-              onSubmitQuery={runQueryOnlyFlow}
-              onStopExecution={handleStopExecution}
-              onOpenPayloadModal={(inputs) => setPayloadModalInputs(inputs)}
-              onOpenDetails={(exec) => handleOpenDetails(exec)}
-              onOpenBoleto={(link) => openBoletoLink(link, notify)}
-              onDownloadBoleto={(link, xPed) => downloadBoletoPdf(link, xPed, notify)}
-              toFormInputs={toFormInputs}
-            />
-          )}
+              {(activeSection === 'generate' || activeSection === 'query') && (
+                <OrderOperationPage
+                  mode={activeSection}
+                  formValues={formValues}
+                  fieldErrors={fieldErrors}
+                  config={config}
+                  isRunning={isRunning}
+                  currentExecution={currentExecution?.mode === 'midia_avulsa' ? null : currentExecution}
+                  onChangeField={handleFieldChange}
+                  onRegenerateXPed={handleRegenerateXPed}
+                  xPedGerando={gerandoXPed}
+                  onSubmitGenerate={runCreateAndFetchFlow}
+                  onSubmitQuery={runQueryOnlyFlow}
+                  onStopExecution={handleStopExecution}
+                  onOpenPayloadModal={(inputs) => setPayloadModalInputs(inputs)}
+                  onOpenDetails={(exec) => handleOpenDetails(exec)}
+                  onOpenBoleto={(link) => openBoletoLink(link, notify)}
+                  onDownloadBoleto={(link, xPed) => downloadBoletoPdf(link, xPed, notify)}
+                  onCopy={handleCopy}
+                  onBackToHub={activeSection === 'generate' ? handleOpenEmissionsHub : undefined}
+                  toFormInputs={toFormInputs}
+                />
+              )}
 
-          {activeSection === 'midia_avulsa' && (
-            <MidiaAvulsaPage
-              config={config}
-              isRunning={isRunning}
-              currentExecution={currentExecution?.mode === 'midia_avulsa' ? currentExecution : null}
-              onSubmit={runCreateFlowCore}
-              onStopExecution={handleStopExecution}
-              onOpenDetails={(exec) => handleOpenDetails(exec)}
-              onOpenBoleto={(link) => openBoletoLink(link, notify)}
-              onDownloadBoleto={(link, xPed) => downloadBoletoPdf(link, xPed, notify)}
-              onNotify={notify}
-            />
-          )}
+              {activeSection === 'midia_avulsa' && (
+                <MidiaAvulsaPage
+                  config={config}
+                  isRunning={isRunning}
+                  currentExecution={currentExecution?.mode === 'midia_avulsa' ? currentExecution : null}
+                  onSubmit={runCreateFlowCore}
+                  onStopExecution={handleStopExecution}
+                  onOpenDetails={(exec) => handleOpenDetails(exec)}
+                  onOpenBoleto={(link) => openBoletoLink(link, notify)}
+                  onDownloadBoleto={(link, xPed) => downloadBoletoPdf(link, xPed, notify)}
+                  onCopy={handleCopy}
+                  onBackToHub={handleOpenEmissionsHub}
+                  onNotify={notify}
+                />
+              )}
 
-          {activeSection === 'bulk_correcao' && (
-            <BulkCorrectionPage
-              config={config}
-              onNotify={notify}
-            />
-          )}
+              {activeSection === 'bulk_correcao' && (
+                <BulkCorrectionPage
+                  config={config}
+                  onNotify={notify}
+                />
+              )}
 
-          {activeSection === 'history' && (
-            <HistoryPage
-              history={history}
-              onClearHistory={handleClearHistory}
-              onOpenDetails={(exec, fallback) => handleOpenDetails(exec, fallback)}
-              onOpenBoleto={(link) => openBoletoLink(link, notify)}
-              onSelectXPed={handleSelectXPed}
-            />
-          )}
+              {activeSection === 'history' && (
+                <HistoryPage
+                  history={history}
+                  onClearHistory={handleClearHistory}
+                  onOpenDetails={(exec, fallback) => handleOpenDetails(exec, fallback)}
+                  onOpenBoleto={(link) => openBoletoLink(link, notify)}
+                  onSelectXPed={handleSelectXPed}
+                />
+              )}
 
-          {activeSection === 'diagnostics' && (
-            <DiagnosticsPage
-              config={config}
-              backendHealth={backendHealth}
-              connectionState={connectionState}
-              currentExecution={currentExecution}
-              history={history}
-              onCheckBackendHealth={checkBackendHealth}
-              onTestConnection={testCompyConnection}
-              onDownloadHtml={() => downloadStandaloneHtml(notify)}
-              onOpenDetails={handleOpenDetails}
-              onCopy={handleCopy}
-            />
+              {activeSection === 'diagnostics' && (
+                <DiagnosticsPage
+                  config={config}
+                  backendHealth={backendHealth}
+                  connectionState={connectionState}
+                  currentExecution={currentExecution}
+                  history={history}
+                  onCheckBackendHealth={checkBackendHealth}
+                  onTestConnection={testCompyConnection}
+                  onDownloadHtml={() => downloadStandaloneHtml(notify)}
+                  onOpenDetails={handleOpenDetails}
+                  onCopy={handleCopy}
+                />
+              )}
+            </>
           )}
         </main>
       </div>

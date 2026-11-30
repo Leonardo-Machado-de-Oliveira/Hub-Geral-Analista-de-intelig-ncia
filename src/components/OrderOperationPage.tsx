@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Code2,
@@ -55,6 +56,8 @@ interface OrderOperationPageProps {
   onOpenDetails: (exec: ExecutionRecord) => void;
   onOpenBoleto: (link: string) => void;
   onDownloadBoleto: (link: string, xPed: string) => void;
+  onCopy?: (text: string, label: string) => void;
+  onBackToHub?: () => void;
   toFormInputs: (vals: FormStateValues) => FormInputs;
 }
 
@@ -75,6 +78,8 @@ export function OrderOperationPage({
   onOpenDetails,
   onOpenBoleto,
   onDownloadBoleto,
+  onCopy,
+  onBackToHub,
   toFormInputs,
 }: OrderOperationPageProps) {
   const [paramsExpanded, setParamsExpanded] = useState(false);
@@ -102,10 +107,38 @@ export function OrderOperationPage({
 
   return (
     <div className="space-y-6">
+      {/* Breadcrumb back to Hub de Emissões when in generate mode */}
+      {isGenerate && onBackToHub && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Navegação estrutural" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <button
+              type="button"
+              onClick={onBackToHub}
+              className="font-medium text-[#0057B8] dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              Hub de Emissões
+            </button>
+            <span aria-hidden="true">›</span>
+            <span className="font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
+              Emissão de Boleto Externo
+            </span>
+          </nav>
+
+          <button
+            type="button"
+            onClick={onBackToHub}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-50 dark:hover:bg-[#334155] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar ao Hub
+          </button>
+        </div>
+      )}
+
       {/* Subtle Network/CORS Notice */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+        <div className="flex items-center gap-2.5">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
           <span>
             Chamadas diretas do navegador para o Compy (<strong className="font-mono">{host}</strong>). Necessário estar na rede corporativa com extensão de CORS habilitada.
           </span>
@@ -113,12 +146,12 @@ export function OrderOperationPage({
       </div>
 
       {/* Main Operation Form Card */}
-      <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50/60 px-6 py-4">
-          <h2 className="font-display text-base font-bold text-slate-900">
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] overflow-hidden transition-colors">
+        <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0F172A]/50 px-6 py-4">
+          <h2 className="font-display text-base font-bold text-[#1E293B] dark:text-[#F8FAFC]">
             {isGenerate ? 'Dados do Pedido e Título' : 'Consulta Direta de Título no Compy'}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-[#CBD5E1]">
             {isGenerate
               ? 'Preencha os campos para validar, criar o pedido (ws.SavePedido) e buscar o título/boleto (ws.Titulo).'
               : 'Informe o identificador do pedido (xPed) para consultar o pedido e obter os dados do título/boleto diretamente no Compy.'}
@@ -128,15 +161,15 @@ export function OrderOperationPage({
         <form onSubmit={handleSubmit} noValidate className="p-6 space-y-6">
           {/* Group 1: Identificação e Cliente */}
           <div className="space-y-4">
-            <div className="text-xs font-semibold text-slate-500 border-b border-slate-100 pb-1.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2">
               Identificação e Cliente
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* xPed */}
               <div>
-                <label htmlFor="xPedInput" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Identificador do Pedido (xPed) <span className="text-red-600">*</span>
+                <label htmlFor="xPedInput" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">
+                  Identificador do Pedido (xPed) <span className="text-red-600 dark:text-red-400">*</span>
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -146,10 +179,10 @@ export function OrderOperationPage({
                     value={formValues.xPed}
                     onChange={(e) => onChangeField('xPed', e.target.value)}
                     placeholder={xPedGerando ? 'Gerando número...' : 'BOLETOEXTERNA01'}
-                    className={`flex-1 rounded-lg border px-3 py-2 font-mono text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 ${
+                    className={`flex-1 rounded-xl border px-3.5 py-2.5 font-mono text-sm font-semibold text-[#1E293B] dark:text-[#F8FAFC] bg-white dark:bg-[#0F172A] focus:outline-none focus:ring-2 ${
                       fieldErrors.xPed
-                        ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
-                        : 'border-slate-300 focus:border-[#004b93] focus:ring-[#004b93]/20'
+                        ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/40'
+                        : 'border-slate-300 dark:border-slate-700 focus:border-[#0057B8] dark:focus:border-blue-500 focus:ring-[#0057B8]/20 dark:focus:ring-blue-500/25'
                     }`}
                   />
                   <button
@@ -157,30 +190,32 @@ export function OrderOperationPage({
                     onClick={onRegenerateXPed}
                     disabled={xPedGerando}
                     title="Buscar o próximo BOLETOEXTERNA livre no Compy"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-50 dark:hover:bg-[#334155] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {xPedGerando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                     Gerar outro
                   </button>
                 </div>
                 {fieldErrors.xPed && (
-                  <p className="mt-1 text-xs text-red-600">{fieldErrors.xPed}</p>
+                  <p className="mt-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300">
+                    {fieldErrors.xPed}
+                  </p>
                 )}
               </div>
 
               {/* CPF / CNPJ */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="clienteDoc" className="block text-xs font-semibold text-slate-700">
-                    CPF ou CNPJ do Cliente {isGenerate && <span className="text-red-600">*</span>}
+                  <label htmlFor="clienteDoc" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]">
+                    CPF ou CNPJ do Cliente {isGenerate && <span className="text-red-600 dark:text-red-400">*</span>}
                   </label>
                   <span
                     className={`text-[11px] font-medium ${
                       !docValidation
-                        ? 'text-slate-400'
+                        ? 'text-slate-400 dark:text-slate-500'
                         : docValidation.valid
-                          ? 'text-emerald-700'
-                          : 'text-red-600'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-red-600 dark:text-red-400'
                     }`}
                   >
                     {!docValidation
@@ -204,16 +239,16 @@ export function OrderOperationPage({
                   value={formValues.clienteDoc}
                   onChange={(e) => onChangeField('clienteDoc', formatCpfCnpj(e.target.value))}
                   placeholder="000.000.000-00 ou 00.000.000/0000-00"
-                  className={`w-full rounded-lg border px-3 py-2 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+                  className={`w-full rounded-xl border px-3.5 py-2.5 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] bg-white dark:bg-[#0F172A] focus:outline-none focus:ring-2 ${
                     fieldErrors.clienteDoc || (docValidation && !docValidation.valid)
-                      ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
+                      ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/40'
                       : docValidation && docValidation.valid
-                        ? 'border-emerald-400 focus:border-emerald-500 focus:ring-emerald-200'
-                        : 'border-slate-300 focus:border-[#004b93] focus:ring-[#004b93]/20'
+                        ? 'border-emerald-400 dark:border-emerald-600 focus:border-emerald-500 focus:ring-emerald-200 dark:focus:ring-emerald-900/40'
+                        : 'border-slate-300 dark:border-slate-700 focus:border-[#0057B8] dark:focus:border-blue-500 focus:ring-[#0057B8]/20 dark:focus:ring-blue-500/25'
                   }`}
                 />
                 {(fieldErrors.clienteDoc || (docValidation && !docValidation.valid)) && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300">
                     {fieldErrors.clienteDoc || docValidation?.error}
                   </p>
                 )}
@@ -225,18 +260,18 @@ export function OrderOperationPage({
           {isGenerate && (
             <>
               <div className="space-y-4">
-                <div className="text-xs font-semibold text-slate-500 border-b border-slate-100 pb-1.5">
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2">
                   Valores e Vencimento
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                   {/* Valor */}
                   <div>
-                    <label htmlFor="valorProd" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Valor (R$) <span className="text-red-600">*</span>
+                    <label htmlFor="valorProd" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">
+                      Valor (R$) <span className="text-red-600 dark:text-red-400">*</span>
                     </label>
-                    <div className="flex rounded-lg border border-slate-300 overflow-hidden focus-within:border-[#004b93] focus-within:ring-2 focus-within:ring-[#004b93]/20">
-                      <span className="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
+                    <div className="flex rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] overflow-hidden focus-within:border-[#0057B8] dark:focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-[#0057B8]/20 dark:focus-within:ring-blue-500/25">
+                      <span className="inline-flex items-center border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
                         R$
                       </span>
                       <input
@@ -247,18 +282,20 @@ export function OrderOperationPage({
                         value={formValues.valorRaw}
                         onChange={(e) => onChangeField('valorRaw', e.target.value)}
                         placeholder="150,00"
-                        className="flex-1 px-3 py-2 font-mono text-sm font-bold text-slate-900 focus:outline-none tabular-nums"
+                        className="flex-1 bg-transparent px-3.5 py-2.5 font-mono text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC] focus:outline-none tabular-nums"
                       />
                     </div>
                     {fieldErrors.valorProd && (
-                      <p className="mt-1 text-xs text-red-600">{fieldErrors.valorProd}</p>
+                      <p className="mt-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300">
+                        {fieldErrors.valorProd}
+                      </p>
                     )}
                   </div>
 
                   {/* Vencimento + Quick buttons */}
                   <div>
-                    <label htmlFor="tituloVencimento" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      Vencimento (máx +10 dias) <span className="text-red-600">*</span>
+                    <label htmlFor="tituloVencimento" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">
+                      Vencimento (máx +10 dias) <span className="text-red-600 dark:text-red-400">*</span>
                     </label>
                     <input
                       id="tituloVencimento"
@@ -266,18 +303,20 @@ export function OrderOperationPage({
                       required
                       value={formValues.vencYmd}
                       onChange={(e) => onChangeField('vencYmd', e.target.value)}
-                      className={`w-full rounded-lg border px-3 py-2 font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+                      className={`w-full rounded-xl border px-3.5 py-2.5 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] bg-white dark:bg-[#0F172A] focus:outline-none focus:ring-2 ${
                         fieldErrors.tituloVencimento
-                          ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
-                          : 'border-slate-300 focus:border-[#004b93] focus:ring-[#004b93]/20'
+                          ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-200 dark:focus:ring-red-900/40'
+                          : 'border-slate-300 dark:border-slate-700 focus:border-[#0057B8] dark:focus:border-blue-500 focus:ring-[#0057B8]/20 dark:focus:ring-blue-500/25'
                       }`}
                     />
                     {fieldErrors.tituloVencimento && (
-                      <p className="mt-1 text-xs text-red-600">{fieldErrors.tituloVencimento}</p>
+                      <p className="mt-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300">
+                        {fieldErrors.tituloVencimento}
+                      </p>
                     )}
 
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-500 mr-1">Atalhos:</span>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1">Atalhos:</span>
                       {[
                         { label: 'Hoje', days: 0 },
                         { label: '+1', days: 1 },
@@ -290,10 +329,10 @@ export function OrderOperationPage({
                           key={btn.days}
                           type="button"
                           onClick={() => handleSetVencOffset(btn.days)}
-                          className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                             btn.days === 10
-                              ? 'border-[#004b93]/30 bg-sky-50/70 text-[#004b93] hover:bg-sky-100'
-                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                              ? 'border-[#0057B8]/30 dark:border-blue-700/60 bg-sky-50/70 dark:bg-blue-950/50 text-[#0057B8] dark:text-blue-300 hover:bg-sky-100 dark:hover:bg-blue-900/60'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] text-slate-600 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#334155]'
                           }`}
                         >
                           {btn.label}
@@ -305,31 +344,31 @@ export function OrderOperationPage({
               </div>
 
               {/* Group 3: Parâmetros do pedido (ws.SavePedido) */}
-              <div className="rounded-lg border border-slate-200 overflow-hidden">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setParamsExpanded((prev) => !prev)}
-                  className="w-full flex items-center justify-between bg-slate-50 px-4 py-3 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100/80 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between bg-slate-50 dark:bg-[#0F172A]/60 px-4 py-3 text-left text-xs font-semibold text-slate-800 dark:text-[#F8FAFC] hover:bg-slate-100/80 dark:hover:bg-[#334155]/50 transition-colors cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <Settings2 className="h-4 w-4 text-[#004b93]" />
-                    Parâmetros do pedido (ws.SavePedido)
-                    <span className="font-mono font-normal text-slate-500">
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Settings2 className="h-4 w-4 text-[#0057B8] dark:text-blue-400 shrink-0" />
+                    <span className="truncate">Parâmetros do pedido (ws.SavePedido)</span>
+                    <span className="hidden sm:inline font-mono font-normal text-slate-500 dark:text-slate-400 truncate">
                       · cProd {formValues.cProdRaw} · Objetivo {formValues.codigoObjetivo} · Cobrança {formValues.codigoCobranca}
                     </span>
                   </span>
                   {paramsExpanded ? (
-                    <ChevronUp className="h-4 w-4 text-slate-500" />
+                    <ChevronUp className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />
                   ) : (
-                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                    <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />
                   )}
                 </button>
 
                 {paramsExpanded && (
-                  <div className="border-t border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  <div className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1E293B] p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
-                      <label htmlFor="cProd" className="block text-xs font-semibold text-slate-700 mb-1">
-                        cProd <span className="text-red-600">*</span>
+                      <label htmlFor="cProd" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1">
+                        cProd <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="cProd"
@@ -339,16 +378,16 @@ export function OrderOperationPage({
                         required
                         value={formValues.cProdRaw}
                         onChange={(e) => onChangeField('cProdRaw', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-[#004b93] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-2 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:border-[#0057B8] dark:focus:border-blue-500 focus:outline-none"
                       />
                       {fieldErrors.cProd && (
-                        <p className="mt-1 text-xs text-red-600">{fieldErrors.cProd}</p>
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.cProd}</p>
                       )}
                     </div>
 
                     <div>
-                      <label htmlFor="qCom" className="block text-xs font-semibold text-slate-700 mb-1">
-                        qCom <span className="text-red-600">*</span>
+                      <label htmlFor="qCom" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1">
+                        qCom <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="qCom"
@@ -358,16 +397,16 @@ export function OrderOperationPage({
                         required
                         value={formValues.qComRaw}
                         onChange={(e) => onChangeField('qComRaw', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-[#004b93] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-2 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:border-[#0057B8] dark:focus:border-blue-500 focus:outline-none"
                       />
                       {fieldErrors.qCom && (
-                        <p className="mt-1 text-xs text-red-600">{fieldErrors.qCom}</p>
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.qCom}</p>
                       )}
                     </div>
 
                     <div>
-                      <label htmlFor="codigoObjetivo" className="block text-xs font-semibold text-slate-700 mb-1">
-                        codigoObjetivo <span className="text-red-600">*</span>
+                      <label htmlFor="codigoObjetivo" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1">
+                        codigoObjetivo <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="codigoObjetivo"
@@ -375,15 +414,15 @@ export function OrderOperationPage({
                         required
                         value={formValues.codigoObjetivo}
                         onChange={(e) => onChangeField('codigoObjetivo', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-[#004b93] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-2 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:border-[#0057B8] dark:focus:border-blue-500 focus:outline-none"
                       />
                       {fieldErrors.codigoObjetivo && (
-                        <p className="mt-1 text-xs text-red-600">{fieldErrors.codigoObjetivo}</p>
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.codigoObjetivo}</p>
                       )}
                     </div>
 
                     <div>
-                      <label htmlFor="codigoClassificacao" className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="codigoClassificacao" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1">
                         codigoClassificacao <span className="font-normal text-slate-400">(opcional)</span>
                       </label>
                       <input
@@ -392,13 +431,13 @@ export function OrderOperationPage({
                         placeholder="Opcional"
                         value={formValues.codigoClassificacao}
                         onChange={(e) => onChangeField('codigoClassificacao', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-[#004b93] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-2 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:border-[#0057B8] dark:focus:border-blue-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="codigoCobranca" className="block text-xs font-semibold text-slate-700 mb-1">
-                        codigoCobranca <span className="text-red-600">*</span>
+                      <label htmlFor="codigoCobranca" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1">
+                        codigoCobranca <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="codigoCobranca"
@@ -406,22 +445,22 @@ export function OrderOperationPage({
                         required
                         value={formValues.codigoCobranca}
                         onChange={(e) => onChangeField('codigoCobranca', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-[#004b93] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-2 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:border-[#0057B8] dark:focus:border-blue-500 focus:outline-none"
                       />
                       {fieldErrors.codigoCobranca && (
-                        <p className="mt-1 text-xs text-red-600">{fieldErrors.codigoCobranca}</p>
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.codigoCobranca}</p>
                       )}
                     </div>
 
                     <div>
-                      <label htmlFor="faturar" className="block text-xs font-semibold text-slate-700 mb-1">
+                      <label htmlFor="faturar" className="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1">
                         faturar
                       </label>
                       <select
                         id="faturar"
                         value={formValues.faturar ? 'true' : 'false'}
                         onChange={(e) => onChangeField('faturar', e.target.value === 'true')}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 focus:border-[#004b93] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-2 font-mono text-sm text-[#1E293B] dark:text-[#F8FAFC] focus:border-[#0057B8] dark:focus:border-blue-500 focus:outline-none"
                       >
                         <option value="false">false</option>
                         <option value="true">true</option>
@@ -435,19 +474,19 @@ export function OrderOperationPage({
 
           {/* General Form Error */}
           {fieldErrors.general && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800">
+            <div className="rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs font-semibold text-red-800 dark:text-red-300">
               {fieldErrors.general}
             </div>
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2.5">
               {isGenerate ? (
                 <button
                   type="submit"
                   disabled={isRunning}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#004b93] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#003366] disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0057B8] hover:bg-[#004494] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {isRunning ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -460,7 +499,7 @@ export function OrderOperationPage({
                 <button
                   type="submit"
                   disabled={isRunning}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#004b93] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#003366] disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0057B8] hover:bg-[#004494] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {isRunning ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -475,9 +514,9 @@ export function OrderOperationPage({
                 <button
                   type="button"
                   onClick={() => onOpenPayloadModal(toFormInputs(formValues))}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-50 dark:hover:bg-[#334155] transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Code2 className="h-4 w-4 text-[#004b93]" />
+                  <Code2 className="h-4 w-4 text-[#0057B8] dark:text-blue-400" />
                   Ver payload
                 </button>
               )}
@@ -487,7 +526,7 @@ export function OrderOperationPage({
               <button
                 type="button"
                 onClick={onStopExecution}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 Parar
@@ -497,21 +536,21 @@ export function OrderOperationPage({
         </form>
       </section>
 
-      {/* Clean Execution Progress & Result Summary (no raw logs dumped here) */}
+      {/* Execution Progress & Result Summary */}
       {currentExecution && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
+        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-6 space-y-5 transition-colors">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">
+              <h3 className="font-display text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC]">
                 Acompanhamento da Execução
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+              <p className="text-xs text-slate-500 dark:text-[#CBD5E1] mt-0.5 font-mono tabular-nums">
                 {currentExecution.xPed || '--'} · {currentExecution.calls.length}{' '}
                 {currentExecution.calls.length === 1 ? 'chamada realizada' : 'chamadas realizadas'}
               </p>
             </div>
             {!currentExecution.result && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#004b93]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0057B8] dark:text-blue-400">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Processando etapas...
               </span>
@@ -526,6 +565,7 @@ export function OrderOperationPage({
               onOpenDetails={(exec) => onOpenDetails(exec)}
               onOpenBoleto={onOpenBoleto}
               onDownloadBoleto={onDownloadBoleto}
+              onCopy={onCopy}
             />
           )}
         </section>

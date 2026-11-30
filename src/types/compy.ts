@@ -157,3 +157,5 @@ export interface ToastItem {
   message: string;
   variant: 'info' | 'success' | 'warning' | 'danger';
 }
+
+export type ThemeMode = 'light' | 'dark';

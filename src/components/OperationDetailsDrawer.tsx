@@ -55,27 +55,34 @@ function CallTraceAccordion({
   const interp = trace.interpretacao || { tipo: 'transporte', msg: '', parsed: null };
 
   let statusLabel = '';
-  let statusBadgeClass = 'border-slate-200 bg-slate-100 text-slate-700';
+  let statusBadgeClass =
+    'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-[#CBD5E1]';
 
   if (trace.fetchError) {
     if (trace.isTimeout) {
       statusLabel = 'TIMEOUT';
-      statusBadgeClass = 'border-red-200 bg-red-50 text-red-700';
+      statusBadgeClass =
+        'border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300';
     } else if (trace.isAborted) {
       statusLabel = 'ABORTADO';
-      statusBadgeClass = 'border-slate-200 bg-slate-100 text-slate-700';
+      statusBadgeClass =
+        'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-[#CBD5E1]';
     } else {
       statusLabel = 'CORS_OU_REDE';
-      statusBadgeClass = 'border-red-200 bg-red-50 text-red-700';
+      statusBadgeClass =
+        'border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300';
     }
   } else {
     statusLabel = `HTTP ${trace.httpStatus}${trace.statusText ? ` ${trace.statusText}` : ''}`;
     if (interp.tipo === 'ok') {
-      statusBadgeClass = 'border-emerald-200 bg-emerald-50 text-emerald-700';
+      statusBadgeClass =
+        'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300';
     } else if (interp.tipo === 'negocio') {
-      statusBadgeClass = 'border-amber-200 bg-amber-50 text-amber-800';
+      statusBadgeClass =
+        'border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300';
     } else {
-      statusBadgeClass = 'border-red-200 bg-red-50 text-red-700';
+      statusBadgeClass =
+        'border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300';
     }
   }
 
@@ -114,53 +121,53 @@ function CallTraceAccordion({
     : '(Nenhum header adicional exposto via CORS pelo servidor)';
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-3 text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+        className="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/50 px-4 py-3 text-left hover:bg-slate-100/80 dark:hover:bg-[#334155]/60 transition-colors cursor-pointer"
       >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           {expanded ? (
-            <ChevronDown className="h-4 w-4 text-slate-500 shrink-0" />
+            <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />
           ) : (
-            <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+            <ChevronRight className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />
           )}
-          <span className="font-mono text-xs font-bold text-slate-500">#{index + 1}</span>
-          <span className="font-mono text-xs font-bold text-[#004b93]">{trace.neuron}</span>
-          <span className="text-xs font-medium text-slate-700">· {trace.etapa}</span>
+          <span className="font-mono text-xs font-bold text-slate-500 dark:text-slate-400">#{index + 1}</span>
+          <span className="font-mono text-xs font-bold text-[#0057B8] dark:text-[#60A5FA]">{trace.neuron}</span>
+          <span className="text-xs font-medium text-slate-700 dark:text-[#CBD5E1]">· {trace.etapa}</span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${statusBadgeClass}`}
+            className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${statusBadgeClass}`}
           >
             {statusLabel}
           </span>
-          <span className="font-mono text-xs text-slate-600 tabular-nums">
+          <span className="font-mono text-xs text-slate-600 dark:text-slate-400 tabular-nums">
             {trace.durationMs} ms
           </span>
         </div>
       </button>
 
       {expanded && (
-        <div className="border-t border-slate-200 p-4 space-y-4">
+        <div className="border-t border-slate-200 dark:border-slate-800 p-4 space-y-4">
           {/* Diagnostic reading */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F172A]/70 p-3.5 text-xs space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-800">
+              <span className="font-semibold text-[#1E293B] dark:text-[#F8FAFC]">
                 Diagnóstico técnico ({interp.tipo})
               </span>
-              <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                 {new Date(trace.timestampIso).toLocaleString('pt-BR', {
                   dateStyle: 'short',
                   timeStyle: 'medium',
                 })}
               </span>
             </div>
-            <p className="text-slate-700 leading-relaxed">{interp.msg}</p>
+            <p className="text-slate-700 dark:text-[#CBD5E1] leading-relaxed">{interp.msg}</p>
             {trace.fetchError && (
-              <p className="font-mono text-red-700 break-all">
+              <p className="font-mono text-red-700 dark:text-red-400 break-all">
                 Erro original de transporte: {trace.fetchError}
               </p>
             )}
@@ -168,19 +175,19 @@ function CallTraceAccordion({
 
           {/* Metadata grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="rounded-md border border-slate-200 p-2.5">
-              <div className="text-[11px] text-slate-500">Status HTTP</div>
-              <div className="mt-0.5 font-mono font-semibold text-slate-900">{statusLabel}</div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0F172A]/40 p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Status HTTP</div>
+              <div className="mt-0.5 font-mono font-semibold text-[#1E293B] dark:text-[#F8FAFC]">{statusLabel}</div>
             </div>
-            <div className="rounded-md border border-slate-200 p-2.5">
-              <div className="text-[11px] text-slate-500">Content-Type</div>
-              <div className="mt-0.5 font-mono font-medium text-slate-800 truncate" title={contentType}>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0F172A]/40 p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Content-Type</div>
+              <div className="mt-0.5 font-mono font-medium text-slate-800 dark:text-[#CBD5E1] truncate" title={contentType}>
                 {contentType}
               </div>
             </div>
-            <div className="rounded-md border border-slate-200 p-2.5">
-              <div className="text-[11px] text-slate-500">Duração / Timeout</div>
-              <div className="mt-0.5 font-mono font-medium text-slate-800 tabular-nums">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0F172A]/40 p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Duração / Timeout</div>
+              <div className="mt-0.5 font-mono font-medium text-slate-800 dark:text-[#CBD5E1] tabular-nums">
                 {trace.durationMs} ms · limite {trace.timeoutSec}s
               </div>
             </div>
@@ -189,16 +196,16 @@ function CallTraceAccordion({
           {/* Endpoint URL */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-semibold text-slate-700">Endpoint utilizado</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Endpoint utilizado</span>
               <button
                 type="button"
                 onClick={() => onCopy(trace.url, 'Endpoint')}
-                className="text-[11px] font-medium text-[#004b93] hover:underline cursor-pointer"
+                className="text-[11px] font-medium text-[#0057B8] dark:text-[#60A5FA] hover:underline cursor-pointer"
               >
                 Copiar URL
               </button>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-700 break-all">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F172A] p-2.5 font-mono text-xs text-slate-700 dark:text-[#CBD5E1] break-all">
               POST {trace.url}
             </div>
           </div>
@@ -213,7 +220,7 @@ function CallTraceAccordion({
               <button
                 type="button"
                 onClick={() => onCopy(buildCurlCommand(trace), 'Comando cURL')}
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1E293B] px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-100 dark:hover:bg-[#334155] transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Terminal className="h-3 w-3" />
                 Copiar cURL
@@ -335,22 +342,22 @@ export function OperationDetailsDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Detalhes da operação">
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/60 dark:bg-black/70 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl border-l border-slate-200">
+      <div className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-white dark:bg-[#0F172A] shadow-2xl border-l border-slate-200 dark:border-slate-800">
         {/* Drawer Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-[#1E293B] px-6 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-lg font-bold text-slate-900 truncate">
+              <h2 className="font-display text-lg font-bold text-[#1E293B] dark:text-[#F8FAFC] truncate">
                 Detalhes da Operação
               </h2>
               <OperationStatusTag status={status} />
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono tabular-nums">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-[#CBD5E1] font-mono tabular-nums">
               <span>{xPed}</span>
               <span aria-hidden="true">·</span>
               <span>{docMasked}</span>
@@ -367,7 +374,7 @@ export function OperationDetailsDrawer({
                 <button
                   type="button"
                   onClick={() => onCopy(formatLogText(exec), 'Log técnico')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#334155] whitespace-nowrap transition-colors cursor-pointer"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   Copiar log
@@ -375,7 +382,7 @@ export function OperationDetailsDrawer({
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-[#334155] whitespace-nowrap transition-colors cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Exportar JSON
@@ -386,7 +393,7 @@ export function OperationDetailsDrawer({
               type="button"
               onClick={onClose}
               aria-label="Fechar detalhes"
-              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#334155] hover:text-[#1E293B] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
@@ -394,14 +401,14 @@ export function OperationDetailsDrawer({
         </div>
 
         {/* Sub-navigation Tabs */}
-        <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-6 pt-2">
+        <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B]/60 px-6 pt-2 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
             className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'overview'
-                ? 'border-[#004b93] text-[#004b93]'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#0057B8] dark:border-[#2563EB] text-[#0057B8] dark:text-[#60A5FA]'
+                : 'border-transparent text-slate-600 dark:text-[#CBD5E1] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
             }`}
           >
             <ListChecks className="h-3.5 w-3.5" />
@@ -413,8 +420,8 @@ export function OperationDetailsDrawer({
             onClick={() => setActiveTab('calls')}
             className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'calls'
-                ? 'border-[#004b93] text-[#004b93]'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#0057B8] dark:border-[#2563EB] text-[#0057B8] dark:text-[#60A5FA]'
+                : 'border-transparent text-slate-600 dark:text-[#CBD5E1] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
             }`}
           >
             <Network className="h-3.5 w-3.5" />
@@ -426,8 +433,8 @@ export function OperationDetailsDrawer({
             onClick={() => setActiveTab('raw')}
             className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'raw'
-                ? 'border-[#004b93] text-[#004b93]'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#0057B8] dark:border-[#2563EB] text-[#0057B8] dark:text-[#60A5FA]'
+                : 'border-transparent text-slate-600 dark:text-[#CBD5E1] hover:text-[#1E293B] dark:hover:text-[#F8FAFC]'
             }`}
           >
             <FileJson className="h-3.5 w-3.5" />
@@ -438,7 +445,7 @@ export function OperationDetailsDrawer({
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {!exec && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-900 dark:text-amber-200">
               Este registro foi salvo antes da atualização de auditoria completa. Apenas os metadados básicos do histórico estão disponíveis para esta execução antiga.
             </div>
           )}
@@ -447,45 +454,45 @@ export function OperationDetailsDrawer({
             <>
               {/* Metadata Grid */}
               <section className="space-y-3">
-                <h3 className="text-sm font-bold text-slate-900">Dados da Operação</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4 text-xs">
+                <h3 className="text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC]">Dados da Operação</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#1E293B] p-4 text-xs">
                   <div>
-                    <div className="text-[11px] text-slate-500">Número do pedido (xPed)</div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-900">{xPed}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Número do pedido (xPed)</div>
+                    <div className="mt-0.5 font-mono font-semibold text-[#1E293B] dark:text-[#F8FAFC]">{xPed}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">CPF/CNPJ do cliente</div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-900">{docDisplay}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">CPF/CNPJ do cliente</div>
+                    <div className="mt-0.5 font-mono font-semibold text-[#1E293B] dark:text-[#F8FAFC]">{docDisplay}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Valor</div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-900 tabular-nums">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Valor</div>
+                    <div className="mt-0.5 font-mono font-semibold text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
                       {valorDisplay}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Vencimento</div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-900 tabular-nums">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Vencimento</div>
+                    <div className="mt-0.5 font-mono font-semibold text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
                       {vencDisplay}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Início</div>
-                    <div className="mt-0.5 font-mono text-slate-700 tabular-nums">{whenStart}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Início</div>
+                    <div className="mt-0.5 font-mono text-slate-700 dark:text-[#CBD5E1] tabular-nums">{whenStart}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Término</div>
-                    <div className="mt-0.5 font-mono text-slate-700 tabular-nums">{whenEnd}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Término</div>
+                    <div className="mt-0.5 font-mono text-slate-700 dark:text-[#CBD5E1] tabular-nums">{whenEnd}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Tempo de execução</div>
-                    <div className="mt-0.5 font-mono font-semibold text-slate-900 tabular-nums">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Tempo de execução</div>
+                    <div className="mt-0.5 font-mono font-semibold text-[#1E293B] dark:text-[#F8FAFC] tabular-nums">
                       {durationDisplay}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-500">Correlation / Exec ID</div>
-                    <div className="mt-0.5 font-mono text-slate-700 truncate" title={correlationId}>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Correlation / Exec ID</div>
+                    <div className="mt-0.5 font-mono text-slate-700 dark:text-[#CBD5E1] truncate" title={correlationId}>
                       {correlationId}
                     </div>
                   </div>
@@ -495,16 +502,18 @@ export function OperationDetailsDrawer({
               {/* Result Message & Boleto */}
               {exec?.result && (
                 <section className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">Diagnóstico e Mensagem Original</h3>
-                  <div className="rounded-lg border border-slate-200 bg-white p-4 text-xs space-y-2">
-                    <div className="font-semibold text-slate-900">{exec.result.title}</div>
-                    <div className="text-slate-700 whitespace-pre-wrap leading-relaxed">
+                  <h3 className="text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC]">Diagnóstico e Mensagem Original</h3>
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] p-4 text-xs space-y-2">
+                    <div className="font-semibold text-[#1E293B] dark:text-[#F8FAFC]">{exec.result.title}</div>
+                    <div className="text-slate-700 dark:text-[#CBD5E1] whitespace-pre-wrap leading-relaxed">
                       {exec.result.message}
                     </div>
                     {exec.result.warnings && exec.result.warnings.length > 0 && (
-                      <div className="pt-2 border-t border-slate-100">
-                        <div className="font-semibold text-amber-800 mb-1">Alertas identificados:</div>
-                        <ul className="list-disc pl-4 space-y-1 text-amber-900">
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div className="font-semibold text-amber-800 dark:text-amber-300 mb-1">
+                          Alertas identificados:
+                        </div>
+                        <ul className="list-disc pl-4 space-y-1 text-amber-900 dark:text-amber-200">
                           {exec.result.warnings.map((w, i) => (
                             <li key={i}>{w}</li>
                           ))}
@@ -512,11 +521,11 @@ export function OperationDetailsDrawer({
                       </div>
                     )}
                     {boletoLink && (
-                      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onOpenBoleto(boletoLink)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#004b93] bg-white px-3 py-1.5 text-xs font-semibold text-[#004b93] hover:bg-sky-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#0057B8] dark:border-[#2563EB] bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-[#0057B8] dark:text-[#60A5FA] hover:bg-sky-50 dark:hover:bg-[#334155] transition-colors cursor-pointer"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           Abrir boleto
@@ -524,7 +533,7 @@ export function OperationDetailsDrawer({
                         <button
                           type="button"
                           onClick={() => onDownloadBoleto(boletoLink, xPed)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 dark:bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 dark:hover:bg-emerald-500 transition-colors cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
                           Baixar PDF
@@ -538,13 +547,13 @@ export function OperationDetailsDrawer({
               {/* Execution Steps */}
               {exec && (
                 <section className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">Etapas da Execução</h3>
-                  <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white">
+                  <h3 className="text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC]">Etapas da Execução</h3>
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-[#1E293B] overflow-hidden">
                     {exec.steps.map((s, idx) => (
                       <div key={idx} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-slate-900">{s.label}</div>
-                          <div className="mt-0.5 text-xs text-slate-600 break-words">{s.msg}</div>
+                          <div className="text-xs font-semibold text-[#1E293B] dark:text-[#F8FAFC]">{s.label}</div>
+                          <div className="mt-0.5 text-xs text-slate-600 dark:text-[#CBD5E1] break-words">{s.msg}</div>
                         </div>
                         <StepStatusTag state={s.state} />
                       </div>
@@ -556,25 +565,29 @@ export function OperationDetailsDrawer({
               {/* Chronological Timeline */}
               {exec && exec.calls.length > 0 && (
                 <section className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">Timeline Cronológica (Chamadas ao ERP)</h3>
-                  <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                  <h3 className="text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC]">
+                    Timeline Cronológica (Chamadas ao ERP)
+                  </h3>
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                     {exec.calls.map((c, idx) => (
                       <div key={idx} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="font-mono text-slate-400 tabular-nums">
+                          <span className="font-mono text-slate-400 dark:text-slate-500 tabular-nums">
                             {new Date(c.timestampIso).toLocaleTimeString('pt-BR')}
                           </span>
-                          <span className="font-mono font-semibold text-[#004b93]">{c.neuron}</span>
-                          <span className="text-slate-700 truncate">{c.etapa}</span>
+                          <span className="font-mono font-semibold text-[#0057B8] dark:text-[#60A5FA]">
+                            {c.neuron}
+                          </span>
+                          <span className="text-slate-700 dark:text-[#CBD5E1] truncate">{c.etapa}</span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
                           <span
                             className={
                               c.interpretacao.tipo === 'ok'
-                                ? 'text-emerald-700 font-semibold'
+                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                                 : c.interpretacao.tipo === 'negocio'
-                                  ? 'text-amber-700 font-semibold'
-                                  : 'text-red-700 font-semibold'
+                                  ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                                  : 'text-red-700 dark:text-red-400 font-semibold'
                             }
                           >
                             {c.fetchError
@@ -583,7 +596,7 @@ export function OperationDetailsDrawer({
                                 : 'ERRO_REDE'
                               : `HTTP ${c.httpStatus}`}
                           </span>
-                          <span className="text-slate-500">{c.durationMs} ms</span>
+                          <span className="text-slate-500 dark:text-slate-400">{c.durationMs} ms</span>
                         </div>
                       </div>
                     ))}
@@ -594,21 +607,21 @@ export function OperationDetailsDrawer({
               {/* ws.Titulo returned fields table */}
               {tituloData && Object.keys(tituloData).length > 0 && (
                 <section className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-[#1E293B] dark:text-[#F8FAFC]">
                     Campos do Título (ws.Titulo)
                   </h3>
-                  <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1E293B] overflow-hidden">
                     <table className="w-full text-left text-xs border-collapse">
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {Object.entries(tituloData).map(([k, v]) => {
                           const strVal =
                             typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '');
                           return (
                             <tr key={k}>
-                              <th className="w-1/3 bg-slate-50 px-3 py-2 font-mono font-medium text-slate-600 align-top">
+                              <th className="w-1/3 bg-slate-50 dark:bg-slate-900/50 px-3.5 py-2.5 font-mono font-medium text-slate-600 dark:text-[#CBD5E1] align-top">
                                 {k}
                               </th>
-                              <td className="px-3 py-2 font-mono text-slate-900 break-all">
+                              <td className="px-3.5 py-2.5 font-mono text-[#1E293B] dark:text-[#F8FAFC] break-all">
                                 {strVal}
                               </td>
                             </tr>
@@ -635,7 +648,7 @@ export function OperationDetailsDrawer({
                   />
                 ))
               ) : (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1E293B] p-8 text-center text-xs text-slate-500 dark:text-[#CBD5E1]">
                   Nenhuma chamada HTTP foi registrada para esta operação.
                 </div>
               )}
@@ -646,8 +659,8 @@ export function OperationDetailsDrawer({
             <div className="space-y-5">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <FileCode2 className="h-4 w-4 text-[#004b93]" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-[#F8FAFC]">
+                    <FileCode2 className="h-4 w-4 text-[#0057B8] dark:text-[#60A5FA]" />
                     Log Técnico Consolidado
                   </span>
                 </div>
