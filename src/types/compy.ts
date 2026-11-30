@@ -4,6 +4,7 @@ export type NavSection =
   | 'query'
   | 'midia_avulsa'
   | 'bulk_correcao'
+  | 'empenhos'
   | 'history'
   | 'diagnostics';
 

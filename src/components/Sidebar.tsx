@@ -1,5 +1,6 @@
 import {
   Activity,
+  FileCheck2,
   History,
   Home,
   PencilLine,
@@ -62,6 +63,12 @@ const NAV_GROUPS: Array<{ label: string; items: SidebarItem[] }> = [
         id: 'bulk_correcao',
         label: 'Correção de Pedidos em Massa',
         icon: PencilLine,
+      },
+      {
+        kind: 'section',
+        id: 'empenhos',
+        label: 'Gestão de Empenhos',
+        icon: FileCheck2,
       },
     ],
   },

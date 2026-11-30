@@ -183,3 +183,36 @@ Módulo comum que busca o próximo número livre de uma sequência consultando o
 | `SEQ_MIDIA` | `MIDIAAVULSA35409`, ... | Venda avulsa de mídias |
 
 Na emissão externa, o número é buscado ao abrir "Gerar boleto", pelo botão "Gerar outro", e automaticamente depois de cada pedido gravado ou quando a pré-checagem encontra o número já usado. O campo continua editável: um xPed digitado à mão é aceito e não altera a sequência.
+
+---
+
+## Gestão de Empenhos (`empenhos`)
+
+Tela no grupo **Soluções em Massa** que centraliza o atendimento dos pedidos de NF + boleto enviados para `empenho@safeweb.com.br`.
+
+### Arquivos
+
+- **Novo** `src/lib/empenhos.ts`: parser do e-mail, regras de valor e vencimento, status, armazenamento e chamadas ao ERP.
+- **Novos** `src/components/empenhos/EmpenhosPage.tsx` (painel, indicadores e importação), `EmpenhoDetalhe.tsx` (9 etapas e histórico), `ui.tsx`.
+- **Alterados:** `src/types/compy.ts` (`NavSection` com `empenhos`), `Sidebar.tsx`, `TopBar.tsx`, `App.tsx`. Nenhuma função existente foi modificada; sem rota nova no Express e sem dependência nova.
+
+### Fluxo
+
+1. **Recebimento:** cole o assunto e o corpo do e-mail (copiado do Outlook) e anexe o PDF da OC. O parser reconhece as variações reais: `Modelo`/`Produto`, `CNPJ para faturamento`/`CPF/CNPJ para faturar a Nota Fiscal`, protocolos separados por `/`, `,` ou espaço, `Vencimento: 17/12/2026`, `20/11` ou `30 dias após a emissão`, `Deverá ser Retido IR de 4,80%? Sim/Não`. Campos não encontrados ficam destacados. Duplicidade (mesmo texto ou mesma OC + CNPJ) bloqueia o registro até confirmação.
+2. **Conferência:** dados originais preservados (somente leitura) ao lado dos dados editáveis (CNPJ, razão social, valor total ou unitário, IR, observações). Visualização do PDF.
+3. **Protocolos:** `ws.Pedido` em cada protocolo. Renovação do CD: informe as versões (ex.: `1006500959_SAFEID993478`); o sistema sugere a de **data de emissão (`dEmi`) mais recente** e pede seleção manual quando não há data ou há empate. Soma dos valores × valor do empenho.
+4. **Correção:** prévia e confirmação; executa `runBulkCorrecao` (a mesma rotina da Correção de Pedidos em Massa) e, em seguida, consulta o pedido de novo para conferir o resultado.
+5. **Vencimento:** limite de 45 dias; sugestões nos dias 15, 20 e 25 (com virada de mês/ano), aviso de fim de semana e feriado nacional fixo; data solicitada no e-mail pré-selecionada se válida.
+6. **Informações complementares:** padrão `Pedido <protocolos>; Ordem de compra: <OC>` (editável). Tipo de faturamento **Empenho** e objetivo **Prestação de Serviço e-commerce** fixos.
+7. **Faturamento agrupado:** feito no ERP (pesquisa por CNPJ e seleção dos protocolos). A tela traz todos os dados com botão de copiar, bloqueia com dados incompatíveis, verifica títulos já existentes (`ws.Titulo`) e registra o nº da NF após confirmação.
+8. **Boleto:** `ws.Titulo` por protocolo (link/PDF) ou registro manual.
+9. **Finalização:** texto de resposta e conclusão. Todo passo fica no histórico do atendimento (usuário, data/hora, antes → depois).
+
+### Armazenamento
+
+Registros no `localStorage` (`safetitulo_empenhos_v1`) e documentos no IndexedDB (`safetitulo_empenhos`) do navegador — uso por um único operador. Use "Exportar" para salvar o JSON de um atendimento.
+
+### Pendências conhecidas
+
+- Os campos de tipo de faturamento, objetivo, informações complementares e retenção de IR ainda não são enviados por API (nomes dos campos não confirmados no `ws.SavePedido`); são copiados para a tela de faturamento agrupado do ERP.
+- `ws.Pedido` só busca o xPed exato: as versões de renovação precisam ser informadas pelo operador.

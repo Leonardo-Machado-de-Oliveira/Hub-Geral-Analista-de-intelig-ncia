@@ -65,6 +65,7 @@ import { ConfigModal } from '@/src/components/ConfigModal';
 import { PayloadModal } from '@/src/components/PayloadModal';
 import { ToastContainer } from '@/src/components/ToastContainer';
 import { EmissionsHubPage } from '@/src/components/EmissionsHubPage';
+import { EmpenhosPage } from '@/src/components/empenhos/EmpenhosPage';
 
 const THEME_STORAGE_KEY = 'hubgeral_tema_v1';
 
@@ -1350,6 +1351,10 @@ export default function App() {
                   config={config}
                   onNotify={notify}
                 />
+              )}
+
+              {activeSection === 'empenhos' && (
+                <EmpenhosPage config={config} onNotify={notify} onCopy={handleCopy} />
               )}
 
               {activeSection === 'history' && (

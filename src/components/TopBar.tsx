@@ -18,6 +18,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   query: 'Consulta de Títulos',
   midia_avulsa: 'Emissão de Mídia Avulsa',
   bulk_correcao: 'Correção de Pedidos em Massa',
+  empenhos: 'Gestão de Empenhos',
   history: 'Histórico de Operações',
   diagnostics: 'Diagnósticos e Logs',
 };
