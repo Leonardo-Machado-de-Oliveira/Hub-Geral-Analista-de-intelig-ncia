@@ -151,7 +151,7 @@ Na tela, marque um ou mais produtos (TOKEN, CARTÃO, LEITORA) e ajuste a quantid
 | --- | --- |
 | TOKEN | Token (5010231) + Middleware Token (5010302) |
 | CARTÃO | Cartão (3689) + Middleware Cartão (5010301) |
-| LEITORA | Leitora (501022) |
+| LEITORA | Leitora (5010221) |
 
 ### Fluxo (reaproveita a emissão de títulos)
 

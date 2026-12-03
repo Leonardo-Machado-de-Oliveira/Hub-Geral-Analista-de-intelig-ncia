@@ -47,7 +47,7 @@ export const MIDIA_PRODUTOS: MidiaProduto[] = [
   {
     id: 'LEITORA',
     label: 'LEITORA',
-    componentes: [{ nome: 'Leitora', cProd: 501022, qCom: 1 }],
+    componentes: [{ nome: 'Leitora', cProd: 5010221, qCom: 1 }],
   },
 ];
 
@@ -248,8 +248,8 @@ export function buildMidiaSavePedidoPayload(inp: MidiaPedidoInput) {
     pedido.cpfFaturamento = inp.docInfo.digits;
   }
   pedido.xPed = inp.xPed;
-  // Pedido com leitora (cProd 501022) sempre usa objetivo 02, independente do parâmetro da tela.
-  const temLeitora = inp.composicao.itens.some((i) => i.cProd === 501022);
+  // Pedido com leitora (cProd 5010221) sempre usa objetivo 02, independente do parâmetro da tela.
+  const temLeitora = inp.composicao.itens.some((i) => i.cProd === 5010221);
   pedido.codigoObjetivo = temLeitora
     ? '02'
     : inp.params.codigoObjetivo.trim() || MIDIA_PARAMS_PADRAO.codigoObjetivo;
