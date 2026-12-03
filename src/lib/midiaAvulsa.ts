@@ -248,7 +248,11 @@ export function buildMidiaSavePedidoPayload(inp: MidiaPedidoInput) {
     pedido.cpfFaturamento = inp.docInfo.digits;
   }
   pedido.xPed = inp.xPed;
-  pedido.codigoObjetivo = inp.params.codigoObjetivo.trim() || MIDIA_PARAMS_PADRAO.codigoObjetivo;
+  // Pedido com leitora (cProd 501022) sempre usa objetivo 02, independente do parâmetro da tela.
+  const temLeitora = inp.composicao.itens.some((i) => i.cProd === 501022);
+  pedido.codigoObjetivo = temLeitora
+    ? '02'
+    : inp.params.codigoObjetivo.trim() || MIDIA_PARAMS_PADRAO.codigoObjetivo;
   pedido.faturar = false;
 
   // Sem preço configurado, vai só código + quantidade: o Compy aplica a tabela de preços dele.
