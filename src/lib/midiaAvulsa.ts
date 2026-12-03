@@ -47,7 +47,7 @@ export const MIDIA_PRODUTOS: MidiaProduto[] = [
   {
     id: 'LEITORA',
     label: 'LEITORA',
-    componentes: [{ nome: 'Leitora', cProd: 501022, qCom: 1 }],
+    componentes: [{ nome: 'Leitora', cProd: 501022, qCom: 2 }],
   },
 ];
 
