@@ -52,6 +52,8 @@ import { OverviewPage } from '@/src/components/OverviewPage';
 import { OrderOperationPage, type FormStateValues } from '@/src/components/OrderOperationPage';
 import { BulkCorrectionPage } from '@/src/components/BulkCorrectionPage';
 import { MidiaAvulsaPage } from '@/src/components/MidiaAvulsaPage';
+import { EpjEpfPage } from '@/src/components/EpjEpfPage';
+import { EpjEpfHistoryPage } from '@/src/components/EpjEpfHistoryPage';
 import {
   SEQ_BOLETO_EXTERNA,
   encontrarProximoLivre,
@@ -96,6 +98,8 @@ export interface CreateFlowOverride {
   validate: () => { ok: boolean; errors: string[] };
   /** Chamado quando o pedido foi gravado e conferido (para avançar a numeração). */
   onPedidoGravado?: () => void;
+  /** Chamado ao fim de toda execução (sucesso, erro ou interrupção), com o registro completo. */
+  onFinalize?: (exec: ExecutionRecord) => void;
 }
 
 function getInitialVencYmd(): string {
@@ -450,6 +454,7 @@ export default function App() {
         result,
       };
       syncExec(finalExec);
+      override?.onFinalize?.(finalExec);
 
       if (recordHistory) {
         const updatedHistory = saveHistoryEntry({
@@ -1313,7 +1318,11 @@ export default function App() {
                   fieldErrors={fieldErrors}
                   config={config}
                   isRunning={isRunning}
-                  currentExecution={currentExecution?.mode === 'midia_avulsa' ? null : currentExecution}
+                  currentExecution={
+                    currentExecution?.mode === 'midia_avulsa' || currentExecution?.mode === 'epj_epf'
+                      ? null
+                      : currentExecution
+                  }
                   onChangeField={handleFieldChange}
                   onRegenerateXPed={handleRegenerateXPed}
                   xPedGerando={gerandoXPed}
@@ -1342,6 +1351,31 @@ export default function App() {
                   onDownloadBoleto={(link, xPed) => downloadBoletoPdf(link, xPed, notify)}
                   onCopy={handleCopy}
                   onBackToHub={handleOpenEmissionsHub}
+                  onNotify={notify}
+                />
+              )}
+
+              {activeSection === 'epj_epf' && (
+                <EpjEpfPage
+                  config={config}
+                  isRunning={isRunning}
+                  currentExecution={currentExecution?.mode === 'epj_epf' ? currentExecution : null}
+                  onSubmit={runCreateFlowCore}
+                  onStopExecution={handleStopExecution}
+                  onOpenDetails={(exec) => handleOpenDetails(exec)}
+                  onOpenBoleto={(link) => openBoletoLink(link, notify)}
+                  onDownloadBoleto={(link, xPed) => downloadBoletoPdf(link, xPed, notify)}
+                  onCopy={handleCopy}
+                  onBackToHub={handleOpenEmissionsHub}
+                  onOpenHistorico={() => handleNavigateSection('epj_epf_historico')}
+                  onNotify={notify}
+                />
+              )}
+
+              {activeSection === 'epj_epf_historico' && (
+                <EpjEpfHistoryPage
+                  config={config}
+                  onOpenDetails={(exec) => handleOpenDetails(exec)}
                   onNotify={notify}
                 />
               )}

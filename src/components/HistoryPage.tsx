@@ -38,7 +38,7 @@ export function HistoryPage({
 }: HistoryPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | OperationStatus>('all');
-  const [modeFilter, setModeFilter] = useState<'all' | 'criar_e_buscar' | 'so_consultar_titulo' | 'midia_avulsa'>('all');
+  const [modeFilter, setModeFilter] = useState<'all' | 'criar_e_buscar' | 'so_consultar_titulo' | 'midia_avulsa' | 'epj_epf'>('all');
   const [confirmClear, setConfirmClear] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
 
@@ -171,6 +171,7 @@ export function HistoryPage({
               <option value="criar_e_buscar">Gerar boleto</option>
               <option value="so_consultar_titulo">Consultar título</option>
               <option value="midia_avulsa">Mídia avulsa</option>
+              <option value="epj_epf">e-PJ / e-PF</option>
             </select>
           </div>
         )}
@@ -228,7 +229,9 @@ export function HistoryPage({
                         ? 'Gerar boleto'
                         : item.mode === 'midia_avulsa'
                           ? `Mídia avulsa${item.produto ? ` · ${item.produto}` : ''}`
-                          : 'Operação';
+                          : item.mode === 'epj_epf'
+                            ? `Pedido ${item.produto ?? 'e-PJ/e-PF'}`
+                            : 'Operação';
 
                   return (
                     <tr

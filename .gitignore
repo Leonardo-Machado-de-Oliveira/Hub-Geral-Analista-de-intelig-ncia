@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Histórico e-PJ/e-PF gravado pelo servidor
+data/

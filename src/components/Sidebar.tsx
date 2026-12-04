@@ -2,6 +2,7 @@ import {
   Activity,
   FileCheck2,
   History,
+  ScrollText,
   Home,
   PencilLine,
   Rocket,
@@ -53,6 +54,7 @@ const NAV_GROUPS: Array<{ label: string; items: SidebarItem[] }> = [
       { kind: 'hub', id: 'emissions_hub', label: 'Hub de Emissões', icon: Rocket },
       { kind: 'section', id: 'query', label: 'Consulta de Títulos', icon: Search },
       { kind: 'section', id: 'history', label: 'Histórico de Operações', icon: History },
+      { kind: 'section', id: 'epj_epf_historico', label: 'Histórico e-PJ / e-PF', icon: ScrollText },
     ],
   },
   {
@@ -94,7 +96,10 @@ export function Sidebar({
 }: SidebarProps) {
   const host = extractConfigHost(config);
   const isInEmissionsFlow =
-    emissionsHubOpen || activeSection === 'generate' || activeSection === 'midia_avulsa';
+    emissionsHubOpen ||
+    activeSection === 'generate' ||
+    activeSection === 'midia_avulsa' ||
+    activeSection === 'epj_epf';
 
   const navContent = (
     <div className="flex h-full flex-col bg-white dark:bg-[#020817] text-[#1E293B] dark:text-[#F8FAFC] select-none transition-colors">
