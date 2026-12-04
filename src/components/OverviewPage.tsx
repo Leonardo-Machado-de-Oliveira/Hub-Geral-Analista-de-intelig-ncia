@@ -466,7 +466,9 @@ export function OverviewPage({
                         ? 'Boleto externo'
                         : item.mode === 'midia_avulsa'
                           ? `Mídia avulsa${item.produto ? ` · ${item.produto}` : ''}`
-                          : 'Operação';
+                          : item.mode === 'epj_epf'
+                            ? `Pedido ${item.produto ?? 'e-PJ/e-PF'}`
+                            : 'Operação';
 
                   return (
                     <tr

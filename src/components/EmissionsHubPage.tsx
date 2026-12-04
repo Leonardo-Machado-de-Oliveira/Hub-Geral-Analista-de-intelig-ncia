@@ -1,12 +1,12 @@
-import { ArrowRight, Building2, CheckCircle2, Tv } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Building2, CheckCircle2, Tv } from 'lucide-react';
 import type { NavSection } from '@/src/types/compy';
 
 interface EmissionsHubPageProps {
-  onSelectOperation: (section: Extract<NavSection, 'generate' | 'midia_avulsa'>) => void;
+  onSelectOperation: (section: Extract<NavSection, 'generate' | 'midia_avulsa' | 'epj_epf'>) => void;
 }
 
 const EMISSION_CARDS: Array<{
-  id: Extract<NavSection, 'generate' | 'midia_avulsa'>;
+  id: Extract<NavSection, 'generate' | 'midia_avulsa' | 'epj_epf'>;
   title: string;
   description: string;
   icon: typeof Building2;
@@ -25,6 +25,14 @@ const EMISSION_CARDS: Array<{
     title: 'Emissão de Mídia Avulsa',
     description: 'Emissão de títulos para vendas avulsas de mídia.',
     icon: Tv,
+    stages: ['Pré-checagem', 'Gravação', 'Conferência', 'Título'],
+  },
+  {
+    id: 'epj_epf',
+    title: 'Pedidos e-PJ / e-PF',
+    description:
+      'Venda e-commerce de certificados e-PJ e e-PF, identificada pelo protocolo (E_PJ_/E_PF_), com histórico auditável de todas as operações.',
+    icon: BadgeCheck,
     stages: ['Pré-checagem', 'Gravação', 'Conferência', 'Título'],
   },
 ];

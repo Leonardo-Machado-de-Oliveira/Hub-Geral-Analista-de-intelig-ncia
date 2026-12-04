@@ -3,6 +3,8 @@ export type NavSection =
   | 'generate'
   | 'query'
   | 'midia_avulsa'
+  | 'epj_epf'
+  | 'epj_epf_historico'
   | 'bulk_correcao'
   | 'empenhos'
   | 'history'
@@ -88,7 +90,7 @@ export interface CallTrace {
 }
 
 export type OperationStatus = 'sucesso' | 'parcial' | 'erro';
-export type OperationMode = 'criar_e_buscar' | 'so_consultar_titulo' | 'midia_avulsa';
+export type OperationMode = 'criar_e_buscar' | 'so_consultar_titulo' | 'midia_avulsa' | 'epj_epf';
 
 export interface ExecutionResult {
   status: OperationStatus;

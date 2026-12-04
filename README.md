@@ -220,3 +220,64 @@ Registros no `localStorage` (`safetitulo_empenhos_v1`) e documentos no IndexedDB
 
 - Os campos de tipo de faturamento, objetivo, informações complementares e retenção de IR ainda não são enviados por API (nomes dos campos não confirmados no `ws.SavePedido`); são copiados para a tela de faturamento agrupado do ERP.
 - `ws.Pedido` só busca o xPed exato: as versões de renovação precisam ser informadas pelo operador.
+
+---
+
+## Pedidos e-PJ / e-PF (`epj_epf`) e histórico (`epj_epf_historico`)
+
+Gera pedidos de venda e-commerce de certificados e-PJ e e-PF no Compy. Acesso: **Hub de Emissões → Pedidos e-PJ / e-PF**. O histórico fica em **Histórico e-PJ / e-PF**, no menu principal.
+
+### Arquivos
+
+- **Novos:** `src/lib/epjEpf.ts` (regras, payload, classificação de status, filtros e cliente HTTP do histórico), `src/components/EpjEpfPage.tsx` (geração), `src/components/EpjEpfHistoryPage.tsx` (histórico), `tests/epjEpf.test.ts`, `tests/historicoServer.test.ts`.
+- **Alterados (só acréscimos):** `server.ts` (rotas do histórico), `src/App.tsx` (gancho opcional `onFinalize` no `CreateFlowOverride` e renderização das telas), `src/types/compy.ts`, `Sidebar.tsx`, `TopBar.tsx`, `EmissionsHubPage.tsx`, `HistoryPage.tsx`, `OverviewPage.tsx` (rótulos), `package.json` (script `test`), `.gitignore` (`data/`).
+
+### Regras de negócio
+
+| Item | Regra |
+| --- | --- |
+| Produto e-PJ | `cProd` **2173** |
+| Produto e-PF | código **pendente de definição**: a geração fica bloqueada. Para liberar, preencha `cProd` de `EPF` em `EPJ_EPF_PRODUTOS` (`src/lib/epjEpf.ts`). |
+| Identificação | `E_PJ_[protocolo]` (e-PJ) e `E_PF_[protocolo]` (e-PF), gerada automaticamente. Protocolo: letras e números, até 30 caracteres, em maiúsculas. |
+| Unidade | `qCom` = 1 (automático) |
+| Objetivo | `codigoObjetivo` = `01` (Venda e-commerce) |
+| Faturamento | `faturar` = `true`: o pedido é faturado e o Compy emite a NF. O número da NF é registrado no histórico quando vem no retorno; se não vier, a operação recebe o aviso "conferir NF no COMPY". |
+| Preço | não enviado: o Compy aplica a própria tabela (como na mídia avulsa); o valor é conferido no `vTot` |
+| Desconto | vazio ou zero = sem desconto. Valores > 0 são validados, mas a geração fica **bloqueada** até confirmar o nome do campo no `ws.SavePedido` (`EPJ_EPF_CAMPO_DESCONTO`). |
+| Cliente | CPF/CNPJ com dígito verificador (`cpf`/`cpfFaturamento` ou `cnpj`/`cnpjFaturamento`) |
+| Pagamento | `dupList` com `codigoCobranca` (padrão `1`), igual aos demais módulos |
+| Vencimento | de hoje até **+5 dias** |
+| Usuário | campo "Usuário responsável" (o mesmo operador da Gestão de Empenhos), obrigatório e gravado em cada operação |
+
+### Nota fiscal (faturamento e download)
+
+- O pedido vai com `faturar: true`, e o Compy emite a NF.
+- **Download:** a NF é procurada nas respostas OK do `ws.Titulo` e do `ws.Pedido`, em campos cujo nome indique NF (contém `danfe`, `nfe` ou `notaFiscal`, ou começa/termina com `nf`), com valor em link `http(s)`, `data:`, PDF em base64 ou XML da NF-e. O nome exato do campo ainda não foi confirmado com uma resposta real: o campo encontrado fica registrado no histórico (ex.: "campo linkDanfe"). O download usa a mesma estratégia do boleto (com CORS bloqueado, abre em outra aba).
+- **Na geração:** quadro "Nota fiscal" com o botão **Baixar NF** quando o arquivo vier no retorno.
+- **No histórico:** botão **Baixar NF**, ou **Buscar NF no COMPY** (consulta `ws.Titulo` e `ws.Pedido` de novo) quando a NF for emitida depois do pedido. O número da NF (`nNF`, `numeroNF`, etc.) é gravado quando vier.
+
+### Fluxo
+
+1. Validação na tela.
+2. Registro **pendente** no histórico do servidor. O servidor recusa (409) se já houver pedido **confirmado** ou operação **pendente** para o mesmo produto + protocolo. A tentativa bloqueada também é registrada (status falha).
+3. Fluxo compartilhado da emissão de títulos: pré-checagem `ws.Pedido` → `ws.SavePedido` → conferência `ws.Pedido` → `ws.Titulo`.
+4. Ao final, o registro é atualizado com o status, o retorno do Compy, o erro e a execução completa (chamadas).
+
+### Status
+
+- **Sucesso:** o pedido apareceu na conferência `ws.Pedido` (não basta o `ws.SavePedido` responder OK).
+- **Falha:** nada foi gravado com certeza (validação, pedido já existente, recusa do Compy, ou o `ws.SavePedido` não foi enviado).
+- **Pendente:** o `ws.SavePedido` foi enviado sem confirmação definitiva (timeout, erro de rede/5xx, pedido ainda não visível ou execução interrompida). Nova tentativa fica bloqueada até usar **Verificar no COMPY** no histórico: encontrado → sucesso; "Nenhum pedido encontrado" → falha (nova tentativa liberada); erro de comunicação → continua pendente.
+
+### Persistência do histórico
+
+- Rotas no Express: `GET /api/epj-epf/historico`, `POST /api/epj-epf/historico`, `PATCH /api/epj-epf/historico/:id` (o PATCH só altera status, pedido do Compy, mensagem, erro, execução e verificações).
+- Arquivo JSONL **somente de acréscimo** (cada criação/atualização é uma linha), em `data/epj-epf-historico.jsonl` ou no caminho de `EPJ_EPF_HISTORICO_FILE`. Nada é apagado (trilha de auditoria).
+- Sobrevive a atualizar a página, sair e entrar e reiniciar o servidor. **Requer disco persistente:** em hospedagem com sistema de arquivos efêmero (ex.: Cloud Run sem volume), aponte `EPJ_EPF_HISTORICO_FILE` para um volume montado.
+- Se o histórico estiver indisponível, a geração não é iniciada.
+
+### Testes
+
+```bash
+npm test
+```

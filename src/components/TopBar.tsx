@@ -17,6 +17,8 @@ const SECTION_TITLES: Record<NavSection, string> = {
   generate: 'Emissão de Boleto Externo',
   query: 'Consulta de Títulos',
   midia_avulsa: 'Emissão de Mídia Avulsa',
+  epj_epf: 'Pedidos e-PJ / e-PF',
+  epj_epf_historico: 'Histórico e-PJ / e-PF',
   bulk_correcao: 'Correção de Pedidos em Massa',
   empenhos: 'Gestão de Empenhos',
   history: 'Histórico de Operações',
