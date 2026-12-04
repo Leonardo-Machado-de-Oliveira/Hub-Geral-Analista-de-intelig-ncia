@@ -111,6 +111,7 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
         patch.mensagemCompy = v.resultado;
         if (v.status === 'sucesso') {
           patch.pedidoCompy = v.pedidoCompy || rec.identificacao;
+          if (v.notaFiscal) patch.notaFiscal = v.notaFiscal;
           patch.erro = null;
         } else {
           patch.erro = 'Verificação: o COMPY não processou a solicitação. Nova tentativa liberada.';
@@ -242,6 +243,7 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
               <th className="px-3">Identificação</th>
               <th className="px-3">Cliente</th>
               <th className="px-3">Vencimento</th>
+              <th className="px-3">NF</th>
               <th className="px-3">Usuário</th>
               <th className="px-3">Status</th>
               <th className="px-3 pr-5 text-right">Ações</th>
@@ -250,7 +252,7 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {visiveis.length === 0 && (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-slate-500 dark:text-slate-400">
+                <td colSpan={9} className="py-10 text-center text-slate-500 dark:text-slate-400">
                   {carregando ? 'Carregando...' : 'Nenhuma operação encontrada.'}
                 </td>
               </tr>
@@ -264,6 +266,9 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                 <td className="px-3 font-mono">{r.identificacao}</td>
                 <td className="px-3 font-mono whitespace-nowrap">{r.clienteDoc ? formatCpfCnpj(r.clienteDoc) : '--'}</td>
                 <td className="px-3 font-mono whitespace-nowrap">{r.vencimento ? formatDateBR(r.vencimento) : '--'}</td>
+                <td className="px-3 font-mono whitespace-nowrap">
+                  {r.notaFiscal || (r.status === 'sucesso' && r.faturar ? <span className="text-amber-700 dark:text-amber-400">conferir</span> : '--')}
+                </td>
                 <td className="px-3">{r.usuario}</td>
                 <td className="px-3">
                   <StatusTag status={r.status} />
@@ -337,6 +342,8 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                   ['Condição de pagamento', selecionado.condicaoPagamento || '--'],
                   ['Vencimento', selecionado.vencimento ? formatDateBR(selecionado.vencimento) : '--'],
                   ['Pedido no COMPY', selecionado.pedidoCompy || '--'],
+                  ['Faturamento (NF)', selecionado.faturar ? 'Solicitado (faturar = true)' : 'Não solicitado'],
+                  ['Número da NF', selecionado.notaFiscal || (selecionado.status === 'sucesso' && selecionado.faturar ? 'Não informado pelo COMPY · conferir' : '--')],
                   ['Retorno do COMPY', selecionado.mensagemCompy || '--'],
                   ['Erro', selecionado.erro || '--'],
                 ] as Array<[string, string | number]>
@@ -347,6 +354,14 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                 </div>
               ))}
             </dl>
+
+            {selecionado.avisos && selecionado.avisos.length > 0 && (
+              <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                {selecionado.avisos.map((a, i) => (
+                  <div key={i}>{a}</div>
+                ))}
+              </div>
+            )}
 
             {selecionado.verificacoes && selecionado.verificacoes.length > 0 && (
               <div className="space-y-1.5">

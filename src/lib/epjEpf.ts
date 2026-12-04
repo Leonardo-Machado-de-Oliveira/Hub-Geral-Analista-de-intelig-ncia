@@ -50,6 +50,12 @@ export const EPJ_EPF_UNIDADE = 1;
 export const EPJ_EPF_CODIGO_OBJETIVO = '01';
 
 /**
+ * Pedidos e-PJ/e-PF são faturados na criação: o Compy emite a NF.
+ * Usa o campo `faturar` do contrato do ws.SavePedido (o mesmo da emissão de títulos).
+ */
+export const EPJ_EPF_FATURAR = true;
+
+/**
  * Condição de pagamento: mesmo padrão dos demais módulos (dupList com codigoCobranca,
  * padrão "1" = boleto Safe2Pay, igual à emissão de títulos e à mídia avulsa).
  */
@@ -212,7 +218,7 @@ export function buildEpjEpfSavePedidoPayload(inp: EpjEpfPedidoInput) {
   }
   pedido.xPed = inp.xPed;
   pedido.codigoObjetivo = EPJ_EPF_CODIGO_OBJETIVO;
-  pedido.faturar = false;
+  pedido.faturar = EPJ_EPF_FATURAR;
 
   // Sem preço informado: vai código + quantidade e o Compy aplica a própria tabela (como na mídia avulsa).
   const item: Record<string, unknown> = { cProd, qCom: EPJ_EPF_UNIDADE };
@@ -254,6 +260,12 @@ export interface EpjEpfHistoricoRecord {
   condicaoPagamento: string;
   vencimento: string;
   pedidoCompy: string | null;
+  /** Pedido enviado com faturar = true (emissão de NF). */
+  faturar?: boolean;
+  /** Número da NF, quando o Compy o devolve nas respostas. */
+  notaFiscal?: string | null;
+  /** Avisos da operação (ex.: NF não identificada no retorno). */
+  avisos?: string[];
   status: EpjEpfStatus;
   mensagemCompy: string | null;
   erro: string | null;
@@ -268,7 +280,32 @@ export interface ClassificacaoExecucao {
   mensagemCompy: string | null;
   erro: string | null;
   pedidoCompy: string | null;
+  notaFiscal: string | null;
+  avisos: string[];
 }
+
+const CHAVES_NF = ['nNF', 'numeroNF', 'numeroNf', 'numeroNota', 'numeroNotaFiscal', 'notaFiscal', 'nf', 'NF'];
+
+/**
+ * Procura o número da NF nas respostas do Compy (SavePedido, conferência e título).
+ * O nome do campo ainda não foi confirmado: se nenhum destes for encontrado, retorna null
+ * e a operação recebe um aviso para conferir a NF no COMPY.
+ */
+export function extrairNotaFiscal(exec: Pick<ExecutionRecord, 'calls'>): string | null {
+  for (const c of exec.calls) {
+    if (c.interpretacao.tipo !== 'ok') continue;
+    const obj = c.interpretacao.parsed?.dataObj;
+    if (!obj) continue;
+    for (const k of CHAVES_NF) {
+      const v = obj[k];
+      if ((typeof v === 'string' && v.trim()) || (typeof v === 'number' && v > 0)) return String(v).trim();
+    }
+  }
+  return null;
+}
+
+export const AVISO_NF_NAO_IDENTIFICADA =
+  'Pedido enviado para faturamento, mas o número da NF não veio no retorno do COMPY. Confira a emissão da NF no COMPY.';
 
 const isFalhaComunicacao = (t: CallTrace) =>
   !!t.fetchError ||
@@ -310,6 +347,11 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       mensagemCompy: saveCall?.interpretacao.msg || r?.title || 'Pedido confirmado no COMPY',
       erro: null,
       pedidoCompy: extrairPedidoCompy(confOk.interpretacao.parsed?.dataObj, exec.xPed),
+      notaFiscal: extrairNotaFiscal(exec),
+      avisos: [
+        ...(r?.warnings ?? []),
+        ...(extrairNotaFiscal(exec) ? [] : [AVISO_NF_NAO_IDENTIFICADA]),
+      ],
     };
   }
 
@@ -320,6 +362,8 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       mensagemCompy: pre ? pre.interpretacao.msg : null,
       erro: r ? `${r.title}${r.message ? ` · ${r.message}` : ''}` : 'Operação não concluída.',
       pedidoCompy: null,
+      notaFiscal: null,
+      avisos: [],
     };
   }
 
@@ -330,6 +374,8 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
         mensagemCompy: saveCall.interpretacao.msg,
         erro: 'Falha de comunicação no ws.SavePedido: o COMPY pode ter gravado o pedido. Verifique antes de gerar de novo.',
         pedidoCompy: null,
+        notaFiscal: null,
+        avisos: [],
       };
     }
     return {
@@ -337,6 +383,8 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       mensagemCompy: saveCall.interpretacao.msg,
       erro: r?.message || saveCall.interpretacao.msg,
       pedidoCompy: null,
+      notaFiscal: null,
+      avisos: [],
     };
   }
 
@@ -349,6 +397,8 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       ? `Pedido ainda não confirmado na conferência: ${ultimaConf.interpretacao.msg}. Verifique no COMPY antes de gerar de novo.`
       : 'Execução interrompida após o envio ao COMPY. Verifique no COMPY antes de gerar de novo.',
     pedidoCompy: null,
+    notaFiscal: null,
+    avisos: [],
   };
 }
 
@@ -357,12 +407,14 @@ export function classificarVerificacao(trace: CallTrace): {
   status: EpjEpfStatus;
   resultado: string;
   pedidoCompy: string | null;
+  notaFiscal?: string | null;
 } {
   if (trace.interpretacao.tipo === 'ok') {
     return {
       status: 'sucesso',
       resultado: 'Pedido encontrado no COMPY.',
       pedidoCompy: extrairPedidoCompy(trace.interpretacao.parsed?.dataObj, ''),
+      notaFiscal: extrairNotaFiscal({ calls: [trace] }),
     };
   }
   if (isNenhumPedidoEncontrado(trace.interpretacao)) {

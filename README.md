@@ -241,6 +241,7 @@ Gera pedidos de venda e-commerce de certificados e-PJ e e-PF no Compy. Acesso: *
 | Identificação | `E_PJ_[protocolo]` (e-PJ) e `E_PF_[protocolo]` (e-PF), gerada automaticamente. Protocolo: letras e números, até 30 caracteres, em maiúsculas. |
 | Unidade | `qCom` = 1 (automático) |
 | Objetivo | `codigoObjetivo` = `01` (Venda e-commerce) |
+| Faturamento | `faturar` = `true`: o pedido é faturado e o Compy emite a NF. O número da NF é registrado no histórico quando vem no retorno; se não vier, a operação recebe o aviso "conferir NF no COMPY". |
 | Preço | não enviado: o Compy aplica a própria tabela (como na mídia avulsa); o valor é conferido no `vTot` |
 | Desconto | vazio ou zero = sem desconto. Valores > 0 são validados, mas a geração fica **bloqueada** até confirmar o nome do campo no `ws.SavePedido` (`EPJ_EPF_CAMPO_DESCONTO`). |
 | Cliente | CPF/CNPJ com dígito verificador (`cpf`/`cpfFaturamento` ou `cnpj`/`cnpjFaturamento`) |

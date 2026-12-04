@@ -7,6 +7,7 @@ import {
   buildEpjEpfSavePedidoPayload,
   classificarExecucao,
   classificarVerificacao,
+  extrairNotaFiscal,
   encontrarBloqueio,
   filtrarHistorico,
   FILTROS_VAZIOS,
@@ -82,13 +83,13 @@ test('cliente: CPF/CNPJ obrigatório e válido; payload usa campos de cada tipo'
   assert.equal(pf.pedidoList[0].cpfFaturamento, CPF);
 });
 
-test('payload ws.SavePedido: código 2173, unidade 1, objetivo 01, cobrança e vencimento', () => {
+test('payload ws.SavePedido: código 2173, unidade 1, objetivo 01, faturar, cobrança e vencimento', () => {
   const p = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_12345678', docInfo: base.docInfo, desconto: 0, codigoCobranca: '1', vencYmd: '2026-12-07' });
   assert.equal(p.sincrono, true);
   const ped = p.pedidoList[0] as any;
   assert.equal(ped.xPed, 'E_PJ_12345678');
   assert.equal(ped.codigoObjetivo, '01');
-  assert.equal(ped.faturar, false);
+  assert.equal(ped.faturar, true, 'e-PJ/e-PF são faturados (emissão de NF)');
   assert.deepEqual(ped.prodList, [{ cProd: 2173, qCom: 1 }]);
   assert.deepEqual(ped.dupList, [{ dVenc: '07/12/2026', codigoCobranca: '1', podeEnviarImediatamente: true }]);
 });
@@ -149,6 +150,20 @@ test('sucesso só com confirmação na conferência', () => {
   ]));
   assert.equal(c.status, 'sucesso');
   assert.equal(c.pedidoCompy, '98765');
+  assert.equal(c.notaFiscal, null);
+  assert.ok(c.avisos.some((a) => /número da NF não veio/.test(a)), 'sem NF no retorno gera aviso');
+});
+
+test('NF devolvida pelo COMPY é registrada', () => {
+  const c = classificarExecucao(exec([
+    pre,
+    trace('ws.SavePedido', 'Criação do pedido', { msg: 'Gravado' }),
+    trace('ws.Pedido', 'Conferência 1/3', { parsed: { success: true, dataObj: { numero: 1, nNF: 4321 } } }),
+  ]));
+  assert.equal(c.notaFiscal, '4321');
+  assert.deepEqual(c.avisos, []);
+  assert.equal(extrairNotaFiscal({ calls: [trace('ws.Titulo', 't', { parsed: { success: true, dataObj: { numeroNF: '77' } } })] }), '77');
+  assert.equal(extrairNotaFiscal({ calls: [trace('ws.Titulo', 't', { tipo: 'negocio', parsed: { success: false, dataObj: { nNF: 5 } } })] }), null);
 });
 
 test('envio aceito mas sem confirmação = pendente (não sucesso)', () => {

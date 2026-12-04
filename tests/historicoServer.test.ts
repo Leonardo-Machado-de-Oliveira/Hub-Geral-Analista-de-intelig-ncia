@@ -45,7 +45,7 @@ test('histórico persiste, bloqueia duplicidade e sobrevive ao reinício do serv
   // Atualiza para sucesso; nova tentativa continua bloqueada
   r = await fetch(`${s.url}/${criado.id}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'sucesso', pedidoCompy: '98765', protocolo: 'HACK' }),
+    body: JSON.stringify({ status: 'sucesso', pedidoCompy: '98765', notaFiscal: '4321', protocolo: 'HACK' }),
   });
   assert.equal(r.status, 200);
   const atualizado = (await r.json()).record;
@@ -69,6 +69,7 @@ test('histórico persiste, bloqueia duplicidade e sobrevive ao reinício do serv
   const mesmo = lista.find((x: any) => x.id === criado.id);
   assert.equal(mesmo.status, 'sucesso');
   assert.equal(mesmo.pedidoCompy, '98765');
+  assert.equal(mesmo.notaFiscal, '4321');
   assert.ok(lista[0].criadoEm >= lista[lista.length - 1].criadoEm, 'mais recentes primeiro');
   await s.close();
 

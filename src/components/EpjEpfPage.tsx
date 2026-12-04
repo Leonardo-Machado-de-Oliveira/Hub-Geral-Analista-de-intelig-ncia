@@ -15,6 +15,7 @@ import { loadOperador, saveOperador } from '@/src/lib/empenhos';
 import {
   EPJ_EPF_CODIGO_OBJETIVO,
   EPJ_EPF_COBRANCA_PADRAO,
+  EPJ_EPF_FATURAR,
   EPJ_EPF_PRODUTOS,
   EPJ_EPF_PRODUTO_IDS,
   EPJ_EPF_UNIDADE,
@@ -142,6 +143,7 @@ export function EpjEpfPage({
     desconto: desconto.ok ? desconto.valor : 0,
     condicaoPagamento: codigoCobranca.trim(),
     vencimento: vencYmd,
+    faturar: EPJ_EPF_FATURAR,
   });
 
   const handleSubmit = async () => {
@@ -226,7 +228,7 @@ export function EpjEpfPage({
       codigoObjetivo: EPJ_EPF_CODIGO_OBJETIVO,
       codigoClassificacao: '',
       codigoCobranca: codigoCobranca.trim(),
-      faturar: false,
+      faturar: EPJ_EPF_FATURAR,
     };
 
     const revalidar = () => {
@@ -250,11 +252,16 @@ export function EpjEpfPage({
         atualizarRegistroEpjEpf(registro.id, {
           status: c.status,
           pedidoCompy: c.pedidoCompy,
+          notaFiscal: c.notaFiscal,
+          avisos: c.avisos,
           mensagemCompy: c.mensagemCompy,
           erro: c.erro,
           execucao: exec,
         })
           .then(() => {
+            if (c.status === 'sucesso' && !c.notaFiscal) {
+              onNotify('Pedido confirmado. O número da NF não veio no retorno: confira a emissão no COMPY.', 'warning');
+            }
             if (c.status === 'pendente') {
               onNotify('Operação registrada como PENDENTE: verifique no COMPY antes de tentar de novo.', 'warning');
             }
@@ -558,6 +565,9 @@ export function EpjEpfPage({
               </div>
               <div>
                 Objetivo: <strong className="font-mono">{EPJ_EPF_CODIGO_OBJETIVO}</strong> (Venda e-commerce)
+              </div>
+              <div>
+                Faturamento: <strong>{EPJ_EPF_FATURAR ? 'sim, emite NF' : 'não'}</strong> (faturar = {String(EPJ_EPF_FATURAR)})
               </div>
               <div>Preço: tabela do COMPY (conferido no retorno).</div>
             </div>

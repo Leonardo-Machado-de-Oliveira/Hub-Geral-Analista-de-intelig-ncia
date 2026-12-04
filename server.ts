@@ -19,6 +19,8 @@ const EPJ_EPF_STATUS = ['sucesso', 'falha', 'pendente'] as const;
 const EPJ_EPF_CAMPOS_ATUALIZAVEIS = [
   'status',
   'pedidoCompy',
+  'notaFiscal',
+  'avisos',
   'mensagemCompy',
   'erro',
   'execucao',
