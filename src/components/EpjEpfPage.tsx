@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, History, Loader2, Lock, Send, Square } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Download, FileText, History, Loader2, Lock, Send, Square } from 'lucide-react';
 import type { CompyConfig, ExecutionRecord, FormInputs, ToastItem } from '@/src/types/compy';
 import {
   extractConfigHost,
@@ -22,6 +22,7 @@ import {
   EPJ_EPF_VENC_MAX_DIAS,
   HistoricoConflitoError,
   atualizarRegistroEpjEpf,
+  baixarNf,
   buildEpjEpfSavePedidoPayload,
   classificarExecucao,
   criarRegistroEpjEpf,
@@ -253,14 +254,15 @@ export function EpjEpfPage({
           status: c.status,
           pedidoCompy: c.pedidoCompy,
           notaFiscal: c.notaFiscal,
+          nfArquivo: c.nfArquivo,
           avisos: c.avisos,
           mensagemCompy: c.mensagemCompy,
           erro: c.erro,
           execucao: exec,
         })
           .then(() => {
-            if (c.status === 'sucesso' && !c.notaFiscal) {
-              onNotify('Pedido confirmado. O número da NF não veio no retorno: confira a emissão no COMPY.', 'warning');
+            if (c.status === 'sucesso' && !c.nfArquivo) {
+              onNotify('Pedido confirmado, mas a NF ainda não veio no retorno. Use "Buscar NF no COMPY" no histórico.', 'warning');
             }
             if (c.status === 'pendente') {
               onNotify('Operação registrada como PENDENTE: verifique no COMPY antes de tentar de novo.', 'warning');
@@ -277,6 +279,8 @@ export function EpjEpfPage({
   };
 
   const busy = isRunning || registrando;
+  const nfResultado =
+    currentExecution?.result && !isRunning ? classificarExecucao(currentExecution) : null;
   const canSubmit = !busy && !produtoBloqueado;
 
   return (
@@ -637,6 +641,41 @@ export function EpjEpfPage({
               onDownloadBoleto={onDownloadBoleto}
               onCopy={onCopy}
             />
+          )}
+          {nfResultado?.status === 'sucesso' && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                nfResultado.nfArquivo
+                  ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
+                  : 'border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <FileText className="h-4 w-4 shrink-0" />
+                {nfResultado.nfArquivo
+                  ? `Nota fiscal${nfResultado.notaFiscal ? ` nº ${nfResultado.notaFiscal}` : ''} disponível`
+                  : 'NF ainda não veio no retorno do COMPY. Use "Buscar NF no COMPY" no histórico em alguns instantes.'}
+              </span>
+              {nfResultado.nfArquivo ? (
+                <button
+                  type="button"
+                  onClick={() => baixarNf(nfResultado.nfArquivo!, currentExecution.xPed, onNotify)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Baixar NF
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenHistorico}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  Abrir histórico
+                </button>
+              )}
+            </div>
           )}
         </section>
       )}

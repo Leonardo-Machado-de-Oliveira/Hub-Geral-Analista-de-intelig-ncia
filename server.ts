@@ -20,6 +20,7 @@ const EPJ_EPF_CAMPOS_ATUALIZAVEIS = [
   'status',
   'pedidoCompy',
   'notaFiscal',
+  'nfArquivo',
   'avisos',
   'mensagemCompy',
   'erro',

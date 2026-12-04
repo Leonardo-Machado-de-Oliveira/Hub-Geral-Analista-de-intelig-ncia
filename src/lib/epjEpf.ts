@@ -1,10 +1,15 @@
 import type { CallTrace, DocValidationResult, ExecutionRecord } from '@/src/types/compy';
 import {
+  base64ToPdfBlob,
   formatDateBR,
   getTodayLocalMidnight,
   isNenhumPedidoEncontrado,
+  isPureBase64,
   parseValorBR,
   parseYMDLocal,
+  triggerBlobDownload,
+  triggerNewTabAnchor,
+  tryParse,
 } from '@/src/lib/compy';
 
 // =========================================================================
@@ -266,6 +271,8 @@ export interface EpjEpfHistoricoRecord {
   notaFiscal?: string | null;
   /** Avisos da operação (ex.: NF não identificada no retorno). */
   avisos?: string[];
+  /** Arquivo da NF (link, PDF base64 ou XML) encontrado nas respostas do Compy. */
+  nfArquivo?: NfArquivo | null;
   status: EpjEpfStatus;
   mensagemCompy: string | null;
   erro: string | null;
@@ -281,8 +288,128 @@ export interface ClassificacaoExecucao {
   erro: string | null;
   pedidoCompy: string | null;
   notaFiscal: string | null;
+  nfArquivo: NfArquivo | null;
   avisos: string[];
 }
+
+// -------------------------------------------------------------------------
+// Arquivo da NF (DANFE) nas respostas do ws.Titulo / ws.Pedido
+// -------------------------------------------------------------------------
+export interface NfArquivo {
+  /** Caminho do campo na resposta onde a NF foi encontrada (ex.: "linkDanfe"). */
+  campo: string;
+  tipo: 'url' | 'pdf_base64' | 'xml' | 'data_url';
+  valor: string;
+}
+
+/** Campo com nome de NF: danfe, nfe, notaFiscal, ou nome começando/terminando em "nf". */
+export function isCampoNf(chave: string): boolean {
+  const k = chave.toLowerCase();
+  return /danfe|nfe|notafiscal|^nf|nf$/.test(k);
+}
+
+function classificarValorNf(v: unknown): Pick<NfArquivo, 'tipo' | 'valor'> | null {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) return { tipo: 'url', valor: t };
+  if (/^data:/i.test(t)) return { tipo: 'data_url', valor: t };
+  if (t.startsWith('<') && /<(nfeProc|NFe|infNFe)\b/.test(t)) return { tipo: 'xml', valor: t };
+  if (isPureBase64(t)) {
+    const c = t.replace(/\s+/g, '');
+    if (c.startsWith('JVBER')) return { tipo: 'pdf_base64', valor: c }; // "%PDF"
+    if (c.startsWith('PD94') || c.startsWith('PG5') || c.startsWith('PE5')) {
+      try {
+        const xml = atob(c);
+        if (/<(nfeProc|NFe|infNFe)\b/.test(xml)) return { tipo: 'xml', valor: xml };
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** Procura o arquivo da NF num objeto de resposta (até 5 níveis). */
+export function encontrarNfEmObjeto(obj: unknown, caminho = '', depth = 0): NfArquivo | null {
+  if (depth > 5 || !obj || typeof obj !== 'object') return null;
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < obj.length; i++) {
+      const f = encontrarNfEmObjeto(tryParse(obj[i]), `${caminho}[${i}]`, depth + 1);
+      if (f) return f;
+    }
+    return null;
+  }
+  const rec = obj as Record<string, unknown>;
+  for (const [k, v] of Object.entries(rec)) {
+    if (!isCampoNf(k)) continue;
+    const c = classificarValorNf(v);
+    if (c) return { campo: caminho ? `${caminho}.${k}` : k, ...c };
+  }
+  for (const [k, v] of Object.entries(rec)) {
+    const child = tryParse(v);
+    if (child && typeof child === 'object') {
+      const f = encontrarNfEmObjeto(child, caminho ? `${caminho}.${k}` : k, depth + 1);
+      if (f) return f;
+    }
+  }
+  return null;
+}
+
+/** Arquivo da NF nas respostas OK do ws.Titulo e do ws.Pedido de uma execução. */
+export function extrairArquivoNf(calls: CallTrace[]): NfArquivo | null {
+  for (const c of calls) {
+    if (c.interpretacao.tipo !== 'ok') continue;
+    if (c.neuron !== 'ws.Titulo' && c.neuron !== 'ws.Pedido') continue;
+    const f =
+      encontrarNfEmObjeto(c.interpretacao.parsed?.dataObj) ?? encontrarNfEmObjeto(tryParse(c.responseBodyRaw));
+    if (f) return f;
+  }
+  return null;
+}
+
+/** Baixa a NF (mesma estratégia do download do boleto). */
+export async function baixarNf(
+  arq: NfArquivo,
+  xPed: string,
+  notify: (msg: string, variant?: 'info' | 'success' | 'warning' | 'danger') => void
+): Promise<void> {
+  const base = `NF-${(xPed || 'pedido').replace(/[^A-Za-z0-9_\-.]/g, '_')}`;
+  try {
+    if (arq.tipo === 'pdf_base64') {
+      triggerBlobDownload(base64ToPdfBlob(arq.valor), `${base}.pdf`);
+      return;
+    }
+    if (arq.tipo === 'xml') {
+      triggerBlobDownload(new Blob([arq.valor], { type: 'application/xml' }), `${base}.xml`);
+      return;
+    }
+    if (arq.tipo === 'data_url') {
+      const a = document.createElement('a');
+      a.href = arq.valor;
+      a.download = `${base}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+    try {
+      const res = await fetch(arq.valor);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const ext = /xml/i.test(blob.type) ? 'xml' : 'pdf';
+      triggerBlobDownload(blob, `${base}.${ext}`);
+    } catch {
+      notify('Não foi possível baixar a NF direto (CORS); abrindo em outra aba.', 'warning');
+      triggerNewTabAnchor(arq.valor);
+    }
+  } catch (err) {
+    notify(`Falha ao baixar a NF: ${err instanceof Error ? err.message : String(err)}`, 'danger');
+  }
+}
+
+export const AVISO_NF_SEM_ARQUIVO =
+  'O arquivo da NF não veio no retorno do COMPY (ws.Titulo/ws.Pedido). Use "Buscar NF no COMPY" no histórico em alguns instantes.';
 
 const CHAVES_NF = ['nNF', 'numeroNF', 'numeroNf', 'numeroNota', 'numeroNotaFiscal', 'notaFiscal', 'nf', 'NF'];
 
@@ -348,9 +475,11 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       erro: null,
       pedidoCompy: extrairPedidoCompy(confOk.interpretacao.parsed?.dataObj, exec.xPed),
       notaFiscal: extrairNotaFiscal(exec),
+      nfArquivo: extrairArquivoNf(exec.calls),
       avisos: [
         ...(r?.warnings ?? []),
         ...(extrairNotaFiscal(exec) ? [] : [AVISO_NF_NAO_IDENTIFICADA]),
+        ...(extrairArquivoNf(exec.calls) ? [] : [AVISO_NF_SEM_ARQUIVO]),
       ],
     };
   }
@@ -363,6 +492,7 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       erro: r ? `${r.title}${r.message ? ` · ${r.message}` : ''}` : 'Operação não concluída.',
       pedidoCompy: null,
       notaFiscal: null,
+      nfArquivo: null,
       avisos: [],
     };
   }
@@ -375,6 +505,7 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
         erro: 'Falha de comunicação no ws.SavePedido: o COMPY pode ter gravado o pedido. Verifique antes de gerar de novo.',
         pedidoCompy: null,
         notaFiscal: null,
+        nfArquivo: null,
         avisos: [],
       };
     }
@@ -384,6 +515,7 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       erro: r?.message || saveCall.interpretacao.msg,
       pedidoCompy: null,
       notaFiscal: null,
+      nfArquivo: null,
       avisos: [],
     };
   }
@@ -398,6 +530,7 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       : 'Execução interrompida após o envio ao COMPY. Verifique no COMPY antes de gerar de novo.',
     pedidoCompy: null,
     notaFiscal: null,
+    nfArquivo: null,
     avisos: [],
   };
 }
@@ -408,6 +541,7 @@ export function classificarVerificacao(trace: CallTrace): {
   resultado: string;
   pedidoCompy: string | null;
   notaFiscal?: string | null;
+  nfArquivo?: NfArquivo | null;
 } {
   if (trace.interpretacao.tipo === 'ok') {
     return {
@@ -415,6 +549,7 @@ export function classificarVerificacao(trace: CallTrace): {
       resultado: 'Pedido encontrado no COMPY.',
       pedidoCompy: extrairPedidoCompy(trace.interpretacao.parsed?.dataObj, ''),
       notaFiscal: extrairNotaFiscal({ calls: [trace] }),
+      nfArquivo: extrairArquivoNf([trace]),
     };
   }
   if (isNenhumPedidoEncontrado(trace.interpretacao)) {

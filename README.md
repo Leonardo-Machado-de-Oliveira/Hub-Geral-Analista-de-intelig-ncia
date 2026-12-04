@@ -249,6 +249,13 @@ Gera pedidos de venda e-commerce de certificados e-PJ e e-PF no Compy. Acesso: *
 | Vencimento | de hoje até **+5 dias** |
 | Usuário | campo "Usuário responsável" (o mesmo operador da Gestão de Empenhos), obrigatório e gravado em cada operação |
 
+### Nota fiscal (faturamento e download)
+
+- O pedido vai com `faturar: true`, e o Compy emite a NF.
+- **Download:** a NF é procurada nas respostas OK do `ws.Titulo` e do `ws.Pedido`, em campos cujo nome indique NF (contém `danfe`, `nfe` ou `notaFiscal`, ou começa/termina com `nf`), com valor em link `http(s)`, `data:`, PDF em base64 ou XML da NF-e. O nome exato do campo ainda não foi confirmado com uma resposta real: o campo encontrado fica registrado no histórico (ex.: "campo linkDanfe"). O download usa a mesma estratégia do boleto (com CORS bloqueado, abre em outra aba).
+- **Na geração:** quadro "Nota fiscal" com o botão **Baixar NF** quando o arquivo vier no retorno.
+- **No histórico:** botão **Baixar NF**, ou **Buscar NF no COMPY** (consulta `ws.Titulo` e `ws.Pedido` de novo) quando a NF for emitida depois do pedido. O número da NF (`nNF`, `numeroNF`, etc.) é gravado quando vier.
+
 ### Fluxo
 
 1. Validação na tela.

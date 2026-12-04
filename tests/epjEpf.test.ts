@@ -8,6 +8,9 @@ import {
   classificarExecucao,
   classificarVerificacao,
   extrairNotaFiscal,
+  encontrarNfEmObjeto,
+  extrairArquivoNf,
+  isCampoNf,
   encontrarBloqueio,
   filtrarHistorico,
   FILTROS_VAZIOS,
@@ -161,7 +164,7 @@ test('NF devolvida pelo COMPY é registrada', () => {
     trace('ws.Pedido', 'Conferência 1/3', { parsed: { success: true, dataObj: { numero: 1, nNF: 4321 } } }),
   ]));
   assert.equal(c.notaFiscal, '4321');
-  assert.deepEqual(c.avisos, []);
+  assert.ok(!c.avisos.some((x) => /número da NF/.test(x)), 'número encontrado: sem aviso de número');
   assert.equal(extrairNotaFiscal({ calls: [trace('ws.Titulo', 't', { parsed: { success: true, dataObj: { numeroNF: '77' } } })] }), '77');
   assert.equal(extrairNotaFiscal({ calls: [trace('ws.Titulo', 't', { tipo: 'negocio', parsed: { success: false, dataObj: { nNF: 5 } } })] }), null);
 });
@@ -220,4 +223,44 @@ test('duplicidade considera produto + protocolo', () => {
   assert.ok(encontrarBloqueio(list, 'EPJ', '1'));
   assert.equal(encontrarBloqueio(list, 'EPF', '1'), null);
   assert.equal(encontrarBloqueio(list, 'EPJ', '2'), null);
+});
+
+// ---------------- Arquivo da NF ----------------
+const PDF_B64 = 'JVBERi0xLjQK' + 'A'.repeat(300);
+const XML = '<?xml version="1.0"?><nfeProc><NFe><infNFe Id="NFe1"/></NFe></nfeProc>';
+
+test('detecta campos de NF pelo nome', () => {
+  for (const k of ['linkDanfe', 'urlNF', 'nfe', 'notaFiscal', 'pdfNf', 'NF', 'xmlNFe']) assert.ok(isCampoNf(k), k);
+  for (const k of ['boleto', 'url', 'cnpjFaturamento', 'infCpl', 'link']) assert.equal(isCampoNf(k), false, k);
+});
+
+test('encontra a NF como link, PDF base64 ou XML (inclusive aninhada)', () => {
+  assert.deepEqual(encontrarNfEmObjeto({ boleto: 'https://x/b.pdf', linkDanfe: 'https://x/nf.pdf' }), {
+    campo: 'linkDanfe', tipo: 'url', valor: 'https://x/nf.pdf',
+  });
+  assert.equal(encontrarNfEmObjeto({ notaFiscal: { pdf: 'x', danfe: PDF_B64 } })?.tipo, 'pdf_base64');
+  assert.equal(encontrarNfEmObjeto({ notaFiscal: { danfe: PDF_B64 } })?.campo, 'notaFiscal.danfe');
+  assert.equal(encontrarNfEmObjeto({ xmlNFe: XML })?.tipo, 'xml');
+  assert.equal(encontrarNfEmObjeto({ nfe: Buffer.from(XML + ' '.repeat(200)).toString('base64') })?.tipo, 'xml');
+  assert.equal(encontrarNfEmObjeto({ nNF: 123, boleto: 'https://x/b.pdf' }), null, 'número sem arquivo não é download');
+  assert.equal(encontrarNfEmObjeto({ urlNF: 'texto qualquer' }), null);
+});
+
+test('arquivo da NF só vem de ws.Titulo / ws.Pedido com resposta OK', () => {
+  const ok = trace('ws.Titulo', 'Consulta título 1/3', { parsed: { success: true, dataObj: { linkNF: 'https://x/nf.pdf' } } });
+  const recusada = trace('ws.Titulo', 't', { tipo: 'negocio', parsed: { success: false, dataObj: { linkNF: 'https://x/nf.pdf' } } });
+  const save = trace('ws.SavePedido', 's', { parsed: { success: true, dataObj: { linkNF: 'https://x/nf.pdf' } } });
+  assert.equal(extrairArquivoNf([ok])?.valor, 'https://x/nf.pdf');
+  assert.equal(extrairArquivoNf([recusada, save]), null);
+});
+
+test('sucesso sem arquivo da NF gera aviso; com arquivo, sem aviso', () => {
+  const base = [pre, trace('ws.SavePedido', 'Criação do pedido', {}), trace('ws.Pedido', 'Conferência 1/3', {})];
+  const sem = classificarExecucao(exec(base));
+  assert.equal(sem.nfArquivo, null);
+  assert.ok(sem.avisos.some((a) => /arquivo da NF/.test(a)));
+  const com = classificarExecucao(exec([...base, trace('ws.Titulo', 'Consulta título 1/3', { parsed: { success: true, dataObj: { nNF: 9, linkDanfe: 'https://x/nf.pdf' } } })]));
+  assert.equal(com.nfArquivo?.campo, 'linkDanfe');
+  assert.equal(com.notaFiscal, '9');
+  assert.deepEqual(com.avisos, []);
 });
