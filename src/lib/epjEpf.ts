@@ -408,8 +408,18 @@ export async function baixarNf(
   }
 }
 
-export const AVISO_NF_SEM_ARQUIVO =
-  'O arquivo da NF não veio no retorno do COMPY (ws.Titulo/ws.Pedido). Use "Buscar NF no COMPY" no histórico em alguns instantes.';
+/**
+ * Download manual da NF: hoje a API do Compy (ws.Pedido / ws.Titulo) não devolve a nota.
+ * O DANFSe é gerado pela tela do ERP a cada clique, na coluna "Nota" do pedido.
+ */
+export function avisoNfManual(xPed: string): string {
+  return `NF emitida pelo COMPY. Baixe no ERP: Pedidos → ${xPed || 'pedido'} → coluna Nota.`;
+}
+
+/** Avisos antigos (anteriores ao download manual) que não devem mais ser exibidos. */
+export function isAvisoNfObsoleto(aviso: string): boolean {
+  return /Buscar NF no COMPY|número da NF não veio no retorno|arquivo da NF não veio/.test(aviso);
+}
 
 const CHAVES_NF = ['nNF', 'numeroNF', 'numeroNf', 'numeroNota', 'numeroNotaFiscal', 'notaFiscal', 'nf', 'NF'];
 
@@ -430,9 +440,6 @@ export function extrairNotaFiscal(exec: Pick<ExecutionRecord, 'calls'>): string 
   }
   return null;
 }
-
-export const AVISO_NF_NAO_IDENTIFICADA =
-  'Pedido enviado para faturamento, mas o número da NF não veio no retorno do COMPY. Confira a emissão da NF no COMPY.';
 
 const isFalhaComunicacao = (t: CallTrace) =>
   !!t.fetchError ||
@@ -478,8 +485,7 @@ export function classificarExecucao(exec: ExecutionRecord): ClassificacaoExecuca
       nfArquivo: extrairArquivoNf(exec.calls),
       avisos: [
         ...(r?.warnings ?? []),
-        ...(extrairNotaFiscal(exec) ? [] : [AVISO_NF_NAO_IDENTIFICADA]),
-        ...(extrairArquivoNf(exec.calls) ? [] : [AVISO_NF_SEM_ARQUIVO]),
+        ...(extrairArquivoNf(exec.calls) ? [] : [avisoNfManual(exec.xPed)]),
       ],
     };
   }

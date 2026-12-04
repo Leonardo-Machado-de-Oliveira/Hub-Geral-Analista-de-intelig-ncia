@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Eye, FileSearch, Loader2, RefreshCw, SearchCheck, X } from 'lucide-react';
+import { Download, Eye, Loader2, RefreshCw, SearchCheck, X } from 'lucide-react';
 import type { CompyConfig, ExecutionRecord, ToastItem } from '@/src/types/compy';
 import {
   buildPedidoPayload,
-  buildTituloPayload,
   callCompy,
   formatCpfCnpj,
   formatCurrencyBR,
@@ -16,8 +15,9 @@ import {
   atualizarRegistroEpjEpf,
   baixarNf,
   classificarVerificacao,
+  avisoNfManual,
   extrairArquivoNf,
-  extrairNotaFiscal,
+  isAvisoNfObsoleto,
   filtrarHistorico,
   listarHistoricoEpjEpf,
   type EpjEpfFiltros,
@@ -131,49 +131,6 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
       onNotify(v.resultado, v.status === 'sucesso' ? 'success' : v.status === 'falha' ? 'info' : 'warning');
     } catch (err) {
       onNotify(`Falha ao verificar: ${err instanceof Error ? err.message : String(err)}`, 'danger');
-    } finally {
-      setVerificando(null);
-    }
-  };
-
-  /** Consulta ws.Titulo e ws.Pedido de um pedido confirmado para obter a NF emitida. */
-  const buscarNf = async (rec: EpjEpfHistoricoRecord) => {
-    setVerificando(rec.id);
-    try {
-      const calls = [
-        await callCompy(
-          config,
-          'ws.Titulo',
-          'Busca da NF',
-          buildTituloPayload(rec.identificacao, rec.clienteTipo, rec.clienteDoc)
-        ),
-        await callCompy(config, 'ws.Pedido', 'Busca da NF', buildPedidoPayload(rec.identificacao)),
-      ];
-      const arquivo = extrairArquivoNf(calls);
-      const numero = extrairNotaFiscal({ calls }) ?? rec.notaFiscal ?? null;
-      const falhou = calls.every((c) => c.interpretacao.tipo !== 'ok');
-      const resultado = arquivo
-        ? `NF encontrada (campo ${arquivo.campo}).`
-        : falhou
-          ? `Não foi possível consultar o COMPY: ${calls[0].interpretacao.msg}`
-          : 'NF ainda não disponível no retorno do COMPY.';
-      const patch: Partial<EpjEpfHistoricoRecord> = {
-        verificacoes: [
-          ...(rec.verificacoes ?? []),
-          { em: new Date().toISOString(), usuario: loadOperador() || '--', resultado: `Busca da NF: ${resultado}` },
-        ],
-      };
-      if (arquivo) {
-        patch.nfArquivo = arquivo;
-        patch.avisos = (rec.avisos ?? []).filter((a) => !/arquivo da NF|número da NF/.test(a));
-      }
-      if (numero) patch.notaFiscal = numero;
-      const atualizado = await atualizarRegistroEpjEpf(rec.id, patch);
-      substituir(atualizado);
-      onNotify(resultado, arquivo ? 'success' : 'warning');
-      if (arquivo) await baixarNf(arquivo, rec.identificacao, onNotify);
-    } catch (err) {
-      onNotify(`Falha ao buscar a NF: ${err instanceof Error ? err.message : String(err)}`, 'danger');
     } finally {
       setVerificando(null);
     }
@@ -322,7 +279,9 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                 <td className="px-3 font-mono whitespace-nowrap">
                   {r.notaFiscal ||
                     (r.status !== 'sucesso' ? '--' : nfDoRegistro(r) ? 'disponível' : (
-                      <span className="text-amber-700 dark:text-amber-400">pendente</span>
+                      <span className="text-sky-700 dark:text-sky-400" title={avisoNfManual(r.identificacao)}>
+                        no ERP
+                      </span>
                     ))}
                 </td>
                 <td className="px-3">{r.usuario}</td>
@@ -350,17 +309,6 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                       >
                         <Download className="h-3 w-3" />
                         Baixar NF
-                      </button>
-                    )}
-                    {r.status === 'sucesso' && !nfDoRegistro(r) && (
-                      <button
-                        type="button"
-                        onClick={() => buscarNf(r)}
-                        disabled={verificando !== null}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-700 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 disabled:opacity-50 cursor-pointer"
-                      >
-                        {verificando === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileSearch className="h-3 w-3" />}
-                        Buscar NF no COMPY
                       </button>
                     )}
                     <button
@@ -421,7 +369,7 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                   ['Pedido no COMPY', selecionado.pedidoCompy || '--'],
                   ['Faturamento (NF)', selecionado.faturar ? 'Solicitado (faturar = true)' : 'Não solicitado'],
                   ['Número da NF', selecionado.notaFiscal || (selecionado.status === 'sucesso' && selecionado.faturar ? 'Não informado pelo COMPY · conferir' : '--')],
-                  ['Arquivo da NF', nfDoRegistro(selecionado) ? `Disponível (${nfDoRegistro(selecionado)!.tipo} · campo ${nfDoRegistro(selecionado)!.campo})` : selecionado.status === 'sucesso' ? 'Ainda não obtido' : '--'],
+                  ['Arquivo da NF', nfDoRegistro(selecionado) ? `Disponível (${nfDoRegistro(selecionado)!.tipo} · campo ${nfDoRegistro(selecionado)!.campo})` : selecionado.status === 'sucesso' ? avisoNfManual(selecionado.identificacao) : '--'],
                   ['Retorno do COMPY', selecionado.mensagemCompy || '--'],
                   ['Erro', selecionado.erro || '--'],
                 ] as Array<[string, string | number]>
@@ -433,13 +381,16 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
               ))}
             </dl>
 
-            {selecionado.avisos && selecionado.avisos.length > 0 && (
-              <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                {selecionado.avisos.map((a, i) => (
-                  <div key={i}>{a}</div>
-                ))}
-              </div>
-            )}
+            {(() => {
+              const avisos = (selecionado.avisos ?? []).filter((a) => !isAvisoNfObsoleto(a) && !a.startsWith('NF emitida pelo COMPY'));
+              return avisos.length > 0 ? (
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                  {avisos.map((a, i) => (
+                    <div key={i}>{a}</div>
+                  ))}
+                </div>
+              ) : null;
+            })()}
 
             {selecionado.verificacoes && selecionado.verificacoes.length > 0 && (
               <div className="space-y-1.5">
@@ -472,17 +423,6 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                 >
                   <Download className="h-3.5 w-3.5" />
                   Baixar NF
-                </button>
-              )}
-              {selecionado.status === 'sucesso' && (
-                <button
-                  type="button"
-                  onClick={() => buscarNf(selecionado)}
-                  disabled={verificando !== null}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 disabled:opacity-50 cursor-pointer"
-                >
-                  {verificando === selecionado.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSearch className="h-3.5 w-3.5" />}
-                  {nfDoRegistro(selecionado) ? 'Buscar NF de novo' : 'Buscar NF no COMPY'}
                 </button>
               )}
               {selecionado.execucao && (

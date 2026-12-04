@@ -11,6 +11,7 @@ import {
   encontrarNfEmObjeto,
   extrairArquivoNf,
   isCampoNf,
+  isAvisoNfObsoleto,
   encontrarBloqueio,
   filtrarHistorico,
   FILTROS_VAZIOS,
@@ -154,7 +155,7 @@ test('sucesso só com confirmação na conferência', () => {
   assert.equal(c.status, 'sucesso');
   assert.equal(c.pedidoCompy, '98765');
   assert.equal(c.notaFiscal, null);
-  assert.ok(c.avisos.some((a) => /número da NF não veio/.test(a)), 'sem NF no retorno gera aviso');
+  assert.deepEqual(c.avisos, ['NF emitida pelo COMPY. Baixe no ERP: Pedidos → E_PJ_1 → coluna Nota.'], 'sem NF no retorno: download manual no ERP');
 });
 
 test('NF devolvida pelo COMPY é registrada', () => {
@@ -164,7 +165,7 @@ test('NF devolvida pelo COMPY é registrada', () => {
     trace('ws.Pedido', 'Conferência 1/3', { parsed: { success: true, dataObj: { numero: 1, nNF: 4321 } } }),
   ]));
   assert.equal(c.notaFiscal, '4321');
-  assert.ok(!c.avisos.some((x) => /número da NF/.test(x)), 'número encontrado: sem aviso de número');
+  assert.ok(c.avisos.some((x) => /coluna Nota/.test(x)), 'número sem arquivo: download manual');
   assert.equal(extrairNotaFiscal({ calls: [trace('ws.Titulo', 't', { parsed: { success: true, dataObj: { numeroNF: '77' } } })] }), '77');
   assert.equal(extrairNotaFiscal({ calls: [trace('ws.Titulo', 't', { tipo: 'negocio', parsed: { success: false, dataObj: { nNF: 5 } } })] }), null);
 });
@@ -258,7 +259,8 @@ test('sucesso sem arquivo da NF gera aviso; com arquivo, sem aviso', () => {
   const base = [pre, trace('ws.SavePedido', 'Criação do pedido', {}), trace('ws.Pedido', 'Conferência 1/3', {})];
   const sem = classificarExecucao(exec(base));
   assert.equal(sem.nfArquivo, null);
-  assert.ok(sem.avisos.some((a) => /arquivo da NF/.test(a)));
+  assert.ok(sem.avisos.some((a) => /Baixe no ERP/.test(a)));
+  assert.ok(!sem.avisos.some(isAvisoNfObsoleto), 'nenhum aviso manda usar "Buscar NF"');
   const com = classificarExecucao(exec([...base, trace('ws.Titulo', 'Consulta título 1/3', { parsed: { success: true, dataObj: { nNF: 9, linkDanfe: 'https://x/nf.pdf' } } })]));
   assert.equal(com.nfArquivo?.campo, 'linkDanfe');
   assert.equal(com.notaFiscal, '9');

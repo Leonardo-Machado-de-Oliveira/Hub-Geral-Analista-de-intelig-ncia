@@ -254,7 +254,8 @@ Gera pedidos de venda e-commerce de certificados e-PJ e e-PF no Compy. Acesso: *
 - O pedido vai com `faturar: true`, e o Compy emite a NF.
 - **Download:** a NF é procurada nas respostas OK do `ws.Titulo` e do `ws.Pedido`, em campos cujo nome indique NF (contém `danfe`, `nfe` ou `notaFiscal`, ou começa/termina com `nf`), com valor em link `http(s)`, `data:`, PDF em base64 ou XML da NF-e. O nome exato do campo ainda não foi confirmado com uma resposta real: o campo encontrado fica registrado no histórico (ex.: "campo linkDanfe"). O download usa a mesma estratégia do boleto (com CORS bloqueado, abre em outra aba).
 - **Na geração:** quadro "Nota fiscal" com o botão **Baixar NF** quando o arquivo vier no retorno.
-- **No histórico:** botão **Baixar NF**, ou **Buscar NF no COMPY** (consulta `ws.Titulo` e `ws.Pedido` de novo) quando a NF for emitida depois do pedido. O número da NF (`nNF`, `numeroNF`, etc.) é gravado quando vier.
+- **No histórico:** botão **Baixar NF** quando o arquivo tiver vindo no retorno. O número da NF (`nNF`, `numeroNF`, etc.) é gravado quando vier.
+- **Situação atual (confirmada com o COMPY real):** o `ws.Pedido` e o `ws.Titulo` **não retornam a NF**. O DANFSe é gerado pela tela do ERP a cada clique (endereço temporário, sessão do usuário). Por isso o download é **manual**: o Hub mostra "NF emitida pelo COMPY. Baixe no ERP: Pedidos → [pedido] → coluna Nota", com botão para copiar o número do pedido. A detecção acima fica pronta para quando a API passar a devolver a nota (pedido aberto à Safeweb).
 
 ### Fluxo
 
