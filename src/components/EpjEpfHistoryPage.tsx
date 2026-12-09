@@ -415,7 +415,14 @@ export function EpjEpfHistoryPage({ config, onOpenDetails, onNotify }: EpjEpfHis
                   ['Protocolo', selecionado.protocolo],
                   ['Identificação', selecionado.identificacao],
                   ['Cliente', selecionado.clienteDoc ? formatCpfCnpj(selecionado.clienteDoc) : '--'],
-                  ['Desconto', selecionado.desconto > 0 ? formatCurrencyBR(selecionado.desconto) : 'Sem desconto'],
+                  [
+                    'Valor do produto',
+                    typeof selecionado.valorProduto === 'number' && selecionado.valorProduto > 0
+                      ? formatCurrencyBR(selecionado.valorProduto)
+                      : typeof selecionado.desconto === 'number' && selecionado.desconto > 0
+                        ? `Desconto: ${formatCurrencyBR(selecionado.desconto)}`
+                        : '--',
+                  ],
                   ['Condição de pagamento', selecionado.condicaoPagamento || '--'],
                   ['Vencimento', selecionado.vencimento ? formatDateBR(selecionado.vencimento) : '--'],
                   ['Pedido no COMPY', selecionado.pedidoCompy || '--'],

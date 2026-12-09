@@ -15,7 +15,7 @@ import {
   filtrarHistorico,
   FILTROS_VAZIOS,
   gerarIdentificacao,
-  parseDesconto,
+  parseValorProduto,
   produtoDisponivel,
   validarPedidoEpjEpf,
   validarVencimento,
@@ -33,7 +33,7 @@ const base = {
   produto: 'EPJ' as const,
   protocolo: '12345678',
   docInfo: validateCpfCnpj(CNPJ),
-  descontoRaw: '',
+  valorProdutoRaw: '150,00',
   codigoCobranca: '1',
   vencYmd: dias(2),
   operador: 'Analista',
@@ -52,7 +52,7 @@ test('e-PF é bloqueado enquanto o código não estiver configurado', () => {
   assert.match(v.fieldErrors.produto!, /não foi configurado/);
   assert.throws(() =>
     buildEpjEpfSavePedidoPayload({
-      produto: 'EPF', xPed: 'E_PF_1', docInfo: base.docInfo, desconto: 0, codigoCobranca: '1', vencYmd: dias(1),
+      produto: 'EPF', xPed: 'E_PF_1', docInfo: base.docInfo, valorProduto: 150, codigoCobranca: '1', vencYmd: dias(1),
     })
   );
 });
@@ -78,37 +78,43 @@ test('validação do protocolo', () => {
 test('cliente: CPF/CNPJ obrigatório e válido; payload usa campos de cada tipo', () => {
   assert.ok(validarPedidoEpjEpf({ ...base, docInfo: validateCpfCnpj('') }).fieldErrors.cliente);
   assert.ok(validarPedidoEpjEpf({ ...base, docInfo: validateCpfCnpj('11111111111') }).fieldErrors.cliente);
-  const pj = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_1', docInfo: validateCpfCnpj(CNPJ), desconto: 0, codigoCobranca: '1', vencYmd: dias(1) });
+  const pj = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_1', docInfo: validateCpfCnpj(CNPJ), valorProduto: 150, codigoCobranca: '1', vencYmd: dias(1) });
   assert.equal(pj.pedidoList[0].cnpj, CNPJ);
   assert.equal(pj.pedidoList[0].cnpjFaturamento, CNPJ);
-  const pf = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_1', docInfo: validateCpfCnpj(CPF), desconto: 0, codigoCobranca: '1', vencYmd: dias(1) });
+  const pf = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_1', docInfo: validateCpfCnpj(CPF), valorProduto: 150, codigoCobranca: '1', vencYmd: dias(1) });
   assert.equal(pf.pedidoList[0].cpf, CPF);
   assert.equal(pf.pedidoList[0].cpfFaturamento, CPF);
 });
 
-test('payload ws.SavePedido: código 2173, unidade 1, objetivo 01, faturar, cobrança e vencimento', () => {
-  const p = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_12345678', docInfo: base.docInfo, desconto: 0, codigoCobranca: '1', vencYmd: '2026-12-07' });
+test('payload ws.SavePedido: código 2173, unidade 1, valor do produto, objetivo 09, faturar, cobrança e vencimento', () => {
+  const p = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_12345678', docInfo: base.docInfo, valorProduto: 249.9, codigoCobranca: '1', vencYmd: '2026-12-07' });
   assert.equal(p.sincrono, true);
   const ped = p.pedidoList[0] as any;
   assert.equal(ped.xPed, 'E_PJ_12345678');
-  assert.equal(ped.codigoObjetivo, '01');
+  assert.equal(ped.codigoObjetivo, '09');
   assert.equal(ped.faturar, true, 'e-PJ/e-PF são faturados (emissão de NF)');
-  assert.deepEqual(ped.prodList, [{ cProd: 2173, qCom: 1 }]);
+  assert.deepEqual(ped.prodList, [{ cProd: 2173, qCom: 1, vUnCom: 249.9, vProd: 249.9 }]);
   assert.deepEqual(ped.dupList, [{ dVenc: '07/12/2026', codigoCobranca: '1', podeEnviarImediatamente: true }]);
 });
 
-test('desconto: formato, vazio/zero sem desconto, >0 bloqueado até confirmar o campo', () => {
-  assert.deepEqual(parseDesconto(''), { ok: true, valor: 0, error: null });
-  assert.equal(parseDesconto('0').valor, 0);
-  assert.equal(parseDesconto('0,00').valor, 0);
-  assert.equal(parseDesconto('10,5').valor, 10.5);
-  assert.equal(parseDesconto('1.234,56').valor, 1234.56);
-  assert.equal(parseDesconto('abc').ok, false);
-  assert.equal(parseDesconto('-5').ok, false);
-  assert.equal(parseDesconto('10,555').ok, false);
-  assert.equal(validarPedidoEpjEpf({ ...base, descontoRaw: '0,00' }).ok, true);
-  assert.match(validarPedidoEpjEpf({ ...base, descontoRaw: '10,00' }).fieldErrors.desconto!, /não foi confirmado/);
-  assert.ok(validarPedidoEpjEpf({ ...base, descontoRaw: 'x' }).fieldErrors.desconto);
+test('valor do produto: obrigatório e maior que zero', () => {
+  assert.equal(parseValorProduto('').ok, false);
+  assert.equal(parseValorProduto('0').ok, false);
+  assert.equal(parseValorProduto('0,00').ok, false);
+  assert.equal(parseValorProduto('10,5').valor, 10.5);
+  assert.equal(parseValorProduto('1.234,56').valor, 1234.56);
+  assert.equal(parseValorProduto('abc').ok, false);
+  assert.equal(parseValorProduto('-5').ok, false);
+  assert.equal(parseValorProduto('10,555').ok, false);
+  assert.equal(validarPedidoEpjEpf({ ...base, valorProdutoRaw: '150,00' }).ok, true);
+  assert.ok(validarPedidoEpjEpf({ ...base, valorProdutoRaw: '' }).fieldErrors.valorProduto);
+  assert.ok(validarPedidoEpjEpf({ ...base, valorProdutoRaw: '0,00' }).fieldErrors.valorProduto);
+  assert.ok(validarPedidoEpjEpf({ ...base, valorProdutoRaw: 'x' }).fieldErrors.valorProduto);
+  assert.throws(() =>
+    buildEpjEpfSavePedidoPayload({
+      produto: 'EPJ', xPed: 'E_PJ_1', docInfo: base.docInfo, valorProduto: 0, codigoCobranca: '1', vencYmd: dias(1),
+    })
+  );
 });
 
 test('condição de pagamento obrigatória', () => {
@@ -200,7 +206,7 @@ test('verificação de pendência no COMPY', () => {
 // ---------------- Histórico: filtros e duplicidade ----------------
 const rec = (o: Partial<EpjEpfHistoricoRecord>): EpjEpfHistoricoRecord => ({
   id: Math.random().toString(36), criadoEm: '2026-12-01T12:00:00.000Z', atualizadoEm: '', usuario: 'a', produto: 'EPJ',
-  codigoProduto: 2173, protocolo: '1', identificacao: 'E_PJ_1', clienteDoc: CNPJ, clienteTipo: 'cnpj', desconto: 0,
+  codigoProduto: 2173, protocolo: '1', identificacao: 'E_PJ_1', clienteDoc: CNPJ, clienteTipo: 'cnpj', valorProduto: 150,
   condicaoPagamento: '1', vencimento: '2026-12-03', pedidoCompy: null, status: 'falha', mensagemCompy: null, erro: null, ...o,
 });
 

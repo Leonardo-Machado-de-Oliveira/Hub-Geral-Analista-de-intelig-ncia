@@ -51,8 +51,8 @@ export function produtoDisponivel(id: EpjEpfProdutoId): boolean {
 /** Unidade (qCom) obrigatória: 1. */
 export const EPJ_EPF_UNIDADE = 1;
 
-/** Objetivo "Venda e-commerce" no COMPY. */
-export const EPJ_EPF_CODIGO_OBJETIVO = '01';
+/** Código de objetivo enviado no pedido e-PJ / e-PF no COMPY (em teste com 09). */
+export const EPJ_EPF_CODIGO_OBJETIVO = '09';
 
 /**
  * Pedidos e-PJ/e-PF são faturados na criação: o Compy emite a NF.
@@ -69,17 +69,10 @@ export const EPJ_EPF_COBRANCA_PADRAO = '1';
 /** Prazo máximo do vencimento, em dias a partir da criação do pedido. */
 export const EPJ_EPF_VENC_MAX_DIAS = 5;
 
-/**
- * Nome do campo de desconto no ws.SavePedido. `null` = ainda não confirmado.
- * Enquanto for null, pedidos com desconto > 0 ficam bloqueados (sem desconto, a geração segue).
- * Nenhum módulo do Hub envia desconto hoje, por isso o campo não é presumido.
- */
-export const EPJ_EPF_CAMPO_DESCONTO: string | null = null;
-
 export const EPJ_EPF_PROTOCOLO_MAX = 30;
 
 // -------------------------------------------------------------------------
-// Identificação, protocolo e desconto
+// Identificação, protocolo e valor do produto
 // -------------------------------------------------------------------------
 
 /** Normaliza o protocolo: sem espaços e em MAIÚSCULAS (o Compy grava o xPed assim). */
@@ -102,23 +95,31 @@ export function gerarIdentificacao(produto: EpjEpfProdutoId, protocolo: string):
   return p ? `${EPJ_EPF_PRODUTOS[produto].prefixo}${p}` : '';
 }
 
-export interface DescontoParse {
+export interface ValorProdutoParse {
   ok: boolean;
-  /** Valor em reais (0 quando vazio). */
+  /** Valor em reais (> 0 quando válido). */
   valor: number;
   error: string | null;
 }
 
-/** Vazio ou zero = sem desconto. Aceita formato BR (1.234,56) ou 1234.56. */
-export function parseDesconto(raw: string): DescontoParse {
+/** Obrigatório e > 0. Aceita formato BR (1.234,56) ou 1234.56. */
+export function parseValorProduto(raw: string): ValorProdutoParse {
   const txt = String(raw ?? '').trim();
-  if (!txt) return { ok: true, valor: 0, error: null };
+  if (!txt) return { ok: false, valor: NaN, error: 'Informe o valor do produto.' };
   if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(txt)) {
-    return { ok: false, valor: NaN, error: 'Desconto inválido. Use o formato 10,00 ou 1.234,56.' };
+    return {
+      ok: false,
+      valor: NaN,
+      error: 'Valor do produto inválido. Use o formato 150,00 ou 1.234,56.',
+    };
   }
   const n = parseValorBR(txt);
-  if (!Number.isFinite(n) || n < 0) {
-    return { ok: false, valor: NaN, error: 'Desconto inválido. Use o formato 10,00 ou 1.234,56.' };
+  if (!Number.isFinite(n) || n <= 0) {
+    return {
+      ok: false,
+      valor: NaN,
+      error: 'Informe um valor do produto maior que zero (ex: 150,00 ou 1.234,56).',
+    };
   }
   return { ok: true, valor: Number(n.toFixed(2)), error: null };
 }
@@ -146,14 +147,14 @@ export interface EpjEpfFormInput {
   produto: EpjEpfProdutoId | '';
   protocolo: string;
   docInfo: DocValidationResult;
-  descontoRaw: string;
+  valorProdutoRaw: string;
   codigoCobranca: string;
   vencYmd: string;
   operador: string;
 }
 
 export type EpjEpfFieldErrors = Partial<
-  Record<'produto' | 'protocolo' | 'cliente' | 'desconto' | 'cobranca' | 'vencimento' | 'operador', string>
+  Record<'produto' | 'protocolo' | 'cliente' | 'valorProduto' | 'cobranca' | 'vencimento' | 'operador', string>
 >;
 
 export function validarPedidoEpjEpf(
@@ -173,12 +174,9 @@ export function validarPedidoEpjEpf(
 
   if (!inp.docInfo.valid) fe.cliente = inp.docInfo.error || 'CPF/CNPJ do cliente inválido.';
 
-  const desc = parseDesconto(inp.descontoRaw);
-  if (!desc.ok) {
-    fe.desconto = desc.error || 'Desconto inválido.';
-  } else if (desc.valor > 0 && !EPJ_EPF_CAMPO_DESCONTO) {
-    fe.desconto =
-      'O envio de desconto ao COMPY ainda não foi confirmado (campo do ws.SavePedido pendente). Gere sem desconto ou aguarde a configuração.';
+  const vp = parseValorProduto(inp.valorProdutoRaw);
+  if (!vp.ok) {
+    fe.valorProduto = vp.error || 'Valor do produto inválido.';
   }
 
   if (!inp.codigoCobranca.trim()) fe.cobranca = 'Informe a condição de pagamento (codigoCobranca).';
@@ -199,7 +197,7 @@ export interface EpjEpfPedidoInput {
   produto: EpjEpfProdutoId;
   xPed: string;
   docInfo: DocValidationResult;
-  desconto: number;
+  valorProduto: number;
   codigoCobranca: string;
   vencYmd: string;
 }
@@ -209,10 +207,11 @@ export function buildEpjEpfSavePedidoPayload(inp: EpjEpfPedidoInput) {
   if (cProd === null) {
     throw new Error(`Código do produto ${EPJ_EPF_PRODUTOS[inp.produto].label} não configurado.`);
   }
-  if (inp.desconto > 0 && !EPJ_EPF_CAMPO_DESCONTO) {
-    throw new Error('Campo de desconto do COMPY não configurado.');
+  if (!Number.isFinite(inp.valorProduto) || inp.valorProduto <= 0) {
+    throw new Error('Informe um valor do produto maior que zero.');
   }
 
+  const valor = Number(inp.valorProduto.toFixed(2));
   const pedido: Record<string, unknown> = {};
   if (inp.docInfo.type === 'cnpj') {
     pedido.cnpj = inp.docInfo.digits;
@@ -225,11 +224,12 @@ export function buildEpjEpfSavePedidoPayload(inp: EpjEpfPedidoInput) {
   pedido.codigoObjetivo = EPJ_EPF_CODIGO_OBJETIVO;
   pedido.faturar = EPJ_EPF_FATURAR;
 
-  // Sem preço informado: vai código + quantidade e o Compy aplica a própria tabela (como na mídia avulsa).
-  const item: Record<string, unknown> = { cProd, qCom: EPJ_EPF_UNIDADE };
-  if (inp.desconto > 0 && EPJ_EPF_CAMPO_DESCONTO) {
-    item[EPJ_EPF_CAMPO_DESCONTO] = Number(inp.desconto.toFixed(2));
-  }
+  const item: Record<string, unknown> = {
+    cProd,
+    qCom: EPJ_EPF_UNIDADE,
+    vUnCom: valor,
+    vProd: valor,
+  };
   pedido.prodList = [item];
 
   pedido.dupList = [
@@ -261,7 +261,8 @@ export interface EpjEpfHistoricoRecord {
   identificacao: string;
   clienteDoc: string;
   clienteTipo: 'cpf' | 'cnpj' | null;
-  desconto: number;
+  valorProduto?: number;
+  desconto?: number;
   condicaoPagamento: string;
   vencimento: string;
   pedidoCompy: string | null;

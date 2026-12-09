@@ -28,7 +28,7 @@ import {
   criarRegistroEpjEpf,
   gerarIdentificacao,
   normalizarProtocolo,
-  parseDesconto,
+  parseValorProduto,
   produtoDisponivel,
   validarPedidoEpjEpf,
   type EpjEpfFieldErrors,
@@ -95,7 +95,7 @@ export function EpjEpfPage({
   const [produto, setProduto] = useState<EpjEpfProdutoId | ''>('');
   const [protocoloRaw, setProtocoloRaw] = useState('');
   const [clienteDoc, setClienteDoc] = useState('');
-  const [descontoRaw, setDescontoRaw] = useState('');
+  const [valorProdutoRaw, setValorProdutoRaw] = useState('');
   const [codigoCobranca, setCodigoCobranca] = useState(EPJ_EPF_COBRANCA_PADRAO);
   const [vencYmd, setVencYmd] = useState(vencimentoPadrao);
   const [operador, setOperador] = useState(loadOperador);
@@ -109,14 +109,14 @@ export function EpjEpfPage({
   const identificacao = produto ? gerarIdentificacao(produto, protocolo) : '';
   const codigoProduto = produto ? EPJ_EPF_PRODUTOS[produto].cProd : null;
   const docInfo = useMemo(() => validateCpfCnpj(clienteDoc), [clienteDoc]);
-  const desconto = parseDesconto(descontoRaw);
+  const valorProduto = parseValorProduto(valorProdutoRaw);
   const produtoBloqueado = !!produto && !produtoDisponivel(produto);
 
   const formInput = () => ({
     produto,
     protocolo,
     docInfo,
-    descontoRaw,
+    valorProdutoRaw,
     codigoCobranca,
     vencYmd,
     operador,
@@ -141,7 +141,7 @@ export function EpjEpfPage({
     identificacao: gerarIdentificacao(p, protocolo),
     clienteDoc: docInfo.digits,
     clienteTipo: docInfo.type,
-    desconto: desconto.ok ? desconto.valor : 0,
+    valorProduto: valorProduto.ok ? valorProduto.valor : 0,
     condicaoPagamento: codigoCobranca.trim(),
     vencimento: vencYmd,
     faturar: EPJ_EPF_FATURAR,
@@ -203,7 +203,7 @@ export function EpjEpfPage({
         produto,
         xPed: registro.identificacao,
         docInfo,
-        desconto: desconto.valor,
+        valorProduto: valorProduto.valor,
         codigoCobranca,
         vencYmd,
       });
@@ -219,8 +219,8 @@ export function EpjEpfPage({
     const inp: FormInputs = {
       xPed: registro.identificacao,
       docInfo,
-      valorRaw: '',
-      valorNum: NaN,
+      valorRaw: valorProdutoRaw,
+      valorNum: valorProduto.valor,
       vencYmd,
       cProd: codigoProduto as number,
       cProdRaw: String(codigoProduto),
@@ -244,7 +244,7 @@ export function EpjEpfPage({
       mode: 'epj_epf',
       inp,
       savePayload,
-      valorEsperado: null, // preço pela tabela do Compy (conferido no vTot)
+      valorEsperado: valorProduto.valor,
       produto: EPJ_EPF_PRODUTOS[produto].label,
       validate: revalidar,
       onPedidoGravado: () => setProtocoloRaw(''),
@@ -465,29 +465,29 @@ export function EpjEpfPage({
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="epj-desconto" className={labelCls}>
-                  Valor do desconto (R$)
+                <label htmlFor="epj-valor-produto" className={labelCls}>
+                  Valor do produto (R$) <Req />
                 </label>
                 <input
-                  id="epj-desconto"
+                  id="epj-valor-produto"
                   type="text"
                   inputMode="decimal"
-                  value={descontoRaw}
+                  value={valorProdutoRaw}
                   onChange={(e) => {
-                    setDescontoRaw(e.target.value);
-                    limparErro('desconto');
+                    setValorProdutoRaw(e.target.value);
+                    limparErro('valorProduto');
                   }}
                   disabled={busy}
-                  placeholder="0,00"
+                  placeholder="150,00"
                   className={`${inputCls} font-mono`}
                 />
-                {fieldErrors.desconto ? (
-                  <p className={errCls}>{fieldErrors.desconto}</p>
+                {fieldErrors.valorProduto ? (
+                  <p className={errCls}>{fieldErrors.valorProduto}</p>
                 ) : (
                   <p className={hintCls}>
-                    {desconto.ok && desconto.valor > 0
-                      ? `Desconto: ${formatCurrencyBR(desconto.valor)}`
-                      : 'Vazio ou zero: sem desconto.'}
+                    {valorProduto.ok
+                      ? `Valor enviado: ${formatCurrencyBR(valorProduto.valor)}`
+                      : 'Informe o valor em reais (ex: 150,00).'}
                   </p>
                 )}
               </div>
@@ -568,12 +568,17 @@ export function EpjEpfPage({
                 <strong className="font-mono">{EPJ_EPF_UNIDADE}</strong>
               </div>
               <div>
-                Objetivo: <strong className="font-mono">{EPJ_EPF_CODIGO_OBJETIVO}</strong> (Venda e-commerce)
+                Objetivo: <strong className="font-mono">{EPJ_EPF_CODIGO_OBJETIVO}</strong>
               </div>
               <div>
                 Faturamento: <strong>{EPJ_EPF_FATURAR ? 'sim, emite NF' : 'não'}</strong> (faturar = {String(EPJ_EPF_FATURAR)})
               </div>
-              <div>Preço: tabela do COMPY (conferido no retorno).</div>
+              <div>
+                Valor do produto:{' '}
+                <strong className="font-mono">
+                  {valorProduto.ok ? formatCurrencyBR(valorProduto.valor) : '--'}
+                </strong>
+              </div>
             </div>
           </div>
 
