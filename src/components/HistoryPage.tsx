@@ -287,6 +287,14 @@ export function HistoryPage({
                       </td>
                       <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {!item.boletoLink && item.pdfNaoSalvo && (
+                            <span
+                              title="O PDF não fica guardado no histórico. Use 'Consultar título' para obtê-lo de novo."
+                              className="text-[10px] font-medium text-slate-400"
+                            >
+                              PDF não salvo
+                            </span>
+                          )}
                           {item.boletoLink && (
                             <button
                               type="button"

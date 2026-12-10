@@ -14,10 +14,15 @@ import {
 
 export type MidiaProdutoId = 'TOKEN' | 'CARTAO' | 'LEITORA';
 
+export const CPROD_LEITORA = 5010221;
+export const PRECO_FIXO_LEITORA = 150;
+
 export interface MidiaComponente {
   nome: string;
   cProd: number;
   qCom: number;
+  /** Preço unitário fixo do item (tem prioridade sobre os preços editáveis da tela). */
+  precoFixo?: number;
 }
 
 export interface MidiaProduto {
@@ -47,9 +52,25 @@ export const MIDIA_PRODUTOS: MidiaProduto[] = [
   {
     id: 'LEITORA',
     label: 'LEITORA',
-    componentes: [{ nome: 'Leitora', cProd: 5010221, qCom: 1 }],
+    componentes: [{ nome: 'Leitora', cProd: CPROD_LEITORA, qCom: 1, precoFixo: PRECO_FIXO_LEITORA }],
   },
 ];
+
+/**
+ * Objetivo do pedido no Compy:
+ * - Leitora SOZINHA é Venda E-commerce (01);
+ * - qualquer pedido com Token/Cartão (inclusive misturado com Leitora) é Prestação de Serviço E-commerce (02),
+ *   ou o valor configurado na tela (padrão 02).
+ */
+export const OBJETIVO_LEITORA_SOZINHA = '01';
+
+export function objetivoDoPedido(itens: Array<{ cProd: number }>, params: { codigoObjetivo: string }): string {
+  const soLeitora = itens.length > 0 && itens.every((i) => i.cProd === CPROD_LEITORA);
+  if (soLeitora) return OBJETIVO_LEITORA_SOZINHA;
+  const temLeitora = itens.some((i) => i.cProd === CPROD_LEITORA);
+  if (temLeitora) return '02'; // misturado com outro produto: regra antiga do hub, não depende da tela
+  return params.codigoObjetivo.trim() || '02';
+}
 
 export function getMidiaProduto(id: MidiaProdutoId | ''): MidiaProduto | null {
   return MIDIA_PRODUTOS.find((p) => p.id === id) ?? null;
@@ -212,8 +233,8 @@ export interface MidiaComposicao {
 
 export function calcularComposicao(componentes: MidiaComponente[], precos: MidiaPrecos): MidiaComposicao {
   const itens = componentes.map((c) => {
-    const p = precos[String(c.cProd)];
-    const vUnCom = Number.isFinite(p) ? p : null;
+    const p = c.precoFixo ?? precos[String(c.cProd)];
+    const vUnCom = typeof p === 'number' && Number.isFinite(p) ? Number(p.toFixed(2)) : null;
     return {
       ...c,
       vUnCom,
@@ -248,18 +269,16 @@ export function buildMidiaSavePedidoPayload(inp: MidiaPedidoInput) {
     pedido.cpfFaturamento = inp.docInfo.digits;
   }
   pedido.xPed = inp.xPed;
-  // Pedido com leitora (cProd 5010221) sempre usa objetivo 02, independente do parâmetro da tela.
-  const temLeitora = inp.composicao.itens.some((i) => i.cProd === 5010221);
-  pedido.codigoObjetivo = temLeitora
-    ? '02'
-    : inp.params.codigoObjetivo.trim() || MIDIA_PARAMS_PADRAO.codigoObjetivo;
+  pedido.codigoObjetivo = objetivoDoPedido(inp.composicao.itens, inp.params);
   pedido.faturar = false;
 
   // Sem preço configurado, vai só código + quantidade: o Compy aplica a tabela de preços dele.
-  // Com preço configurado em todos os itens, envia vUnCom/vProd.
+  // Com preço configurado em todos os itens, envia vUnCom/vProd. Itens com preço fixo (Leitora)
+  // sempre enviam o preço, mesmo que os demais fiquem com o preço do Compy.
   pedido.prodList = inp.composicao.itens.map((i) => {
     const item: Record<string, unknown> = { cProd: i.cProd, qCom: i.qCom };
-    if (!inp.composicao.precoPeloErp && i.vUnCom !== null && i.vProd !== null) {
+    const enviaPreco = !inp.composicao.precoPeloErp || i.precoFixo !== undefined;
+    if (enviaPreco && i.vUnCom !== null && i.vProd !== null) {
       item.vUnCom = i.vUnCom;
       item.vProd = i.vProd;
     }

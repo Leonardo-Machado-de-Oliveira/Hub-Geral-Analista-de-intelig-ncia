@@ -39,22 +39,20 @@ const base = {
   operador: 'Analista',
 };
 
-test('seleção de produtos: e-PJ usa 2173 e e-PF fica sem código', () => {
+test('seleção de produtos: e-PJ usa 2173 e e-PF usa 3103', () => {
   assert.equal(EPJ_EPF_PRODUTOS.EPJ.cProd, 2173);
-  assert.equal(EPJ_EPF_PRODUTOS.EPF.cProd, null);
+  assert.equal(EPJ_EPF_PRODUTOS.EPF.cProd, 3103);
   assert.equal(produtoDisponivel('EPJ'), true);
-  assert.equal(produtoDisponivel('EPF'), false);
+  assert.equal(produtoDisponivel('EPF'), true);
 });
 
-test('e-PF é bloqueado enquanto o código não estiver configurado', () => {
+test('e-PF gera o pedido com o produto 3103', () => {
   const v = validarPedidoEpjEpf({ ...base, produto: 'EPF' });
-  assert.equal(v.ok, false);
-  assert.match(v.fieldErrors.produto!, /não foi configurado/);
-  assert.throws(() =>
-    buildEpjEpfSavePedidoPayload({
-      produto: 'EPF', xPed: 'E_PF_1', docInfo: base.docInfo, valorProduto: 150, codigoCobranca: '1', vencYmd: dias(1),
-    })
-  );
+  assert.equal(v.ok, true);
+  const payload: any = buildEpjEpfSavePedidoPayload({
+    produto: 'EPF', xPed: 'E_PF_1', docInfo: base.docInfo, valorProduto: 195, codigoCobranca: '1', vencYmd: dias(1),
+  });
+  assert.equal(payload.pedidoList[0].prodList[0].cProd, 3103);
 });
 
 test('sem produto selecionado é recusado', () => {

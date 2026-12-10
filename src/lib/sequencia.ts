@@ -17,7 +17,8 @@ export interface SequenciaDef {
   digitos: number;
 }
 
-const MAX_SONDAGENS = 30;
+/** Teto de segurança da busca exponencial (2^20 números à frente do último conhecido). */
+const MAX_DOBRAS = 20;
 
 export function formatSequencia(def: SequenciaDef, numero: number): string {
   return `${def.prefixo}${String(numero).padStart(def.digitos, '0')}`;
@@ -47,11 +48,29 @@ export function saveUltimo(def: SequenciaDef, numero: number): void {
   }
 }
 
+async function numeroExiste(
+  def: SequenciaDef,
+  numero: number,
+  config: CompyConfig,
+  signal?: AbortSignal,
+  onProbe?: (xPed: string) => void
+): Promise<boolean> {
+  const xPed = formatSequencia(def, numero);
+  onProbe?.(xPed);
+  const trace = await callCompy(config, 'ws.Pedido', 'Sondagem numeração', { xPed }, signal);
+  if (trace.isAborted) throw new Error('USER_ABORT');
+  if (isNenhumPedidoEncontrado(trace.interpretacao)) return false;
+  if (trace.interpretacao.tipo === 'ok') return true;
+  throw new Error(`Não foi possível consultar o Compy: ${trace.interpretacao.msg}`);
+}
+
 /**
- * Procura o próximo número livre consultando o ERP (ws.Pedido), a partir do último
- * número conhecido + 1. Números que já existem no Compy são pulados.
- * Não impede que dois usuários peguem o mesmo número ao mesmo tempo; por isso o
- * fluxo de criação refaz a checagem imediatamente antes do ws.SavePedido.
+ * Procura um número livre consultando o ERP (ws.Pedido) a partir do último número conhecido.
+ * Busca exponencial + binária: com N números já usados por outras pessoas custa ~2·log2(N)
+ * chamadas (antes eram até 30 em série, e falhava depois disso em navegador novo).
+ * Se houver "buracos" na numeração (pedido excluído), pode devolver um número livre mais baixo,
+ * o que continua válido. Não impede que dois usuários peguem o mesmo número ao mesmo tempo;
+ * por isso o fluxo de criação refaz a checagem imediatamente antes do ws.SavePedido.
  */
 export async function encontrarProximoLivre(
   def: SequenciaDef,
@@ -59,26 +78,27 @@ export async function encontrarProximoLivre(
   signal?: AbortSignal,
   onProbe?: (xPed: string) => void
 ): Promise<{ numero: number; xPed: string }> {
-  let numero = loadUltimo(def) + 1;
+  let lo = loadUltimo(def); // último número conhecido (existe, ou 0 se a sequência está vazia)
+  let passo = 1;
+  let hi = lo + 1;
 
-  for (let i = 0; i < MAX_SONDAGENS; i++, numero++) {
-    const xPed = formatSequencia(def, numero);
-    onProbe?.(xPed);
-    const trace = await callCompy(config, 'ws.Pedido', 'Sondagem numeração', { xPed }, signal);
-    if (trace.isAborted) throw new Error('USER_ABORT');
-
-    if (isNenhumPedidoEncontrado(trace.interpretacao)) {
-      return { numero, xPed };
+  let dobras = 0;
+  while (await numeroExiste(def, hi, config, signal, onProbe)) {
+    if (++dobras > MAX_DOBRAS) {
+      throw new Error(`Não foi possível achar um número livre a partir de ${formatSequencia(def, lo + 1)}.`);
     }
-    if (trace.interpretacao.tipo === 'ok') {
-      saveUltimo(def, numero); // já existe no ERP: avança a referência local
-      continue;
-    }
-    throw new Error(`Não foi possível consultar o Compy: ${trace.interpretacao.msg}`);
+    lo = hi;
+    passo *= 2;
+    hi = lo + passo;
   }
-  throw new Error(
-    `Nenhum número livre encontrado após ${MAX_SONDAGENS} tentativas a partir de ${formatSequencia(def, loadUltimo(def) + 1)}.`
-  );
+  // Aqui: lo existe (ou é o ponto de partida) e hi está livre.
+  while (hi - lo > 1) {
+    const meio = Math.floor((lo + hi) / 2);
+    if (await numeroExiste(def, meio, config, signal, onProbe)) lo = meio;
+    else hi = meio;
+  }
+  if (lo > 0) saveUltimo(def, lo);
+  return { numero: hi, xPed: formatSequencia(def, hi) };
 }
 
 /**

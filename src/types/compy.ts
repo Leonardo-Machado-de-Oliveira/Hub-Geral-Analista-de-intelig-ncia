@@ -135,6 +135,8 @@ export interface HistoryEntry {
   durationMs?: number;
   status: OperationStatus;
   boletoLink: string | null;
+  /** O PDF veio em Base64 e não foi guardado no histórico; use Só consultar título para obtê-lo de novo. */
+  pdfNaoSalvo?: boolean;
   execution?: ExecutionRecord;
 }
 
