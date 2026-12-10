@@ -493,7 +493,7 @@ export function MidiaAvulsaPage({
               onClick={() => setShowAvancado((v) => !v)}
               className="flex w-full items-center justify-between bg-slate-50 dark:bg-[#0F172A]/60 px-4 py-3 text-xs font-semibold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100/80 dark:hover:bg-[#334155]/50 transition-colors cursor-pointer"
             >
-              <span>Configurações (objetivo 02 · cobrança 1 · preços opcionais)</span>
+              <span>Configurações (objetivo por produto · cobrança 1 · preços opcionais)</span>
               {showAvancado ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
             {showAvancado && (
@@ -534,14 +534,15 @@ export function MidiaAvulsaPage({
                     <span className="block font-semibold mb-1">
                       codigoObjetivo{' '}
                       <span className="font-normal text-slate-500 dark:text-slate-400">
-                        (com Leitora o objetivo é sempre 01)
+                        (fixo: Token/Cartão 02 · com Leitora 01)
                       </span>
                     </span>
                     <input
                       type="text"
-                      value={params.codigoObjetivo}
-                      onChange={(e) => handleParamChange('codigoObjetivo', e.target.value)}
-                      disabled={isRunning}
+                      value={objetivoDoPedido(composicao?.itens ?? [], params)}
+                      readOnly
+                      disabled
+                      title="Fixo por produto"
                       placeholder="02"
                       className={`${inputCls} font-mono`}
                     />
@@ -551,8 +552,9 @@ export function MidiaAvulsaPage({
                     <input
                       type="text"
                       value={params.codigoCobranca}
-                      onChange={(e) => handleParamChange('codigoCobranca', e.target.value)}
-                      disabled={isRunning}
+                      readOnly
+                      disabled
+                      title="Fixo: Boleto Safe2Pay"
                       placeholder="1 (Boleto Safe2Pay)"
                       className={`${inputCls} font-mono`}
                     />

@@ -42,6 +42,8 @@ const base = {
 test('seleção de produtos: e-PJ usa 2173 e e-PF usa 3103', () => {
   assert.equal(EPJ_EPF_PRODUTOS.EPJ.cProd, 2173);
   assert.equal(EPJ_EPF_PRODUTOS.EPF.cProd, 3103);
+  assert.equal(EPJ_EPF_PRODUTOS.EPJ.valorSugerido, 295);
+  assert.equal(EPJ_EPF_PRODUTOS.EPF.valorSugerido, 195);
   assert.equal(produtoDisponivel('EPJ'), true);
   assert.equal(produtoDisponivel('EPF'), true);
 });
@@ -84,12 +86,12 @@ test('cliente: CPF/CNPJ obrigatório e válido; payload usa campos de cada tipo'
   assert.equal(pf.pedidoList[0].cpfFaturamento, CPF);
 });
 
-test('payload ws.SavePedido: código 2173, unidade 1, valor do produto, objetivo 09, faturar, cobrança e vencimento', () => {
+test('payload ws.SavePedido: código 2173, unidade 1, valor do produto, objetivo 01, faturar, cobrança e vencimento', () => {
   const p = buildEpjEpfSavePedidoPayload({ produto: 'EPJ', xPed: 'E_PJ_12345678', docInfo: base.docInfo, valorProduto: 249.9, codigoCobranca: '1', vencYmd: '2026-12-07' });
   assert.equal(p.sincrono, true);
   const ped = p.pedidoList[0] as any;
   assert.equal(ped.xPed, 'E_PJ_12345678');
-  assert.equal(ped.codigoObjetivo, '09');
+  assert.equal(ped.codigoObjetivo, '01');
   assert.equal(ped.faturar, true, 'e-PJ/e-PF são faturados (emissão de NF)');
   assert.deepEqual(ped.prodList, [{ cProd: 2173, qCom: 1, vUnCom: 249.9, vProd: 249.9 }]);
   assert.deepEqual(ped.dupList, [{ dVenc: '07/12/2026', codigoCobranca: '1', podeEnviarImediatamente: true }]);

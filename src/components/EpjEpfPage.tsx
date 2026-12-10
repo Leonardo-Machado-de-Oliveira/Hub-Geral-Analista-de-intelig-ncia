@@ -96,7 +96,7 @@ export function EpjEpfPage({
   const [protocoloRaw, setProtocoloRaw] = useState('');
   const [clienteDoc, setClienteDoc] = useState('');
   const [valorProdutoRaw, setValorProdutoRaw] = useState('');
-  const [codigoCobranca, setCodigoCobranca] = useState(EPJ_EPF_COBRANCA_PADRAO);
+  const [codigoCobranca] = useState(EPJ_EPF_COBRANCA_PADRAO);
   const [vencYmd, setVencYmd] = useState(vencimentoPadrao);
   const [operador, setOperador] = useState(loadOperador);
   const [fieldErrors, setFieldErrors] = useState<EpjEpfFieldErrors>({});
@@ -369,6 +369,8 @@ export function EpjEpfPage({
                         disabled={busy}
                         onChange={() => {
                           setProduto(id);
+                          setValorProdutoRaw(EPJ_EPF_PRODUTOS[id].valorSugerido.toFixed(2).replace('.', ','));
+                          limparErro('valorProduto');
                           limparErro('produto');
                         }}
                         className="mt-0.5 h-4 w-4 text-[#0057B8] focus:ring-[#0057B8]"
@@ -478,7 +480,7 @@ export function EpjEpfPage({
                     limparErro('valorProduto');
                   }}
                   disabled={busy}
-                  placeholder="150,00"
+                  placeholder={produto ? EPJ_EPF_PRODUTOS[produto].valorSugerido.toFixed(2).replace('.', ',') : '295,00'}
                   className={`${inputCls} font-mono`}
                 />
                 {fieldErrors.valorProduto ? (
@@ -499,17 +501,15 @@ export function EpjEpfPage({
                   id="epj-cobranca"
                   type="text"
                   value={codigoCobranca}
-                  onChange={(e) => {
-                    setCodigoCobranca(e.target.value);
-                    limparErro('cobranca');
-                  }}
-                  disabled={busy}
+                  readOnly
+                  disabled
+                  title="Fixo: Boleto Safe2Pay"
                   className={`${inputCls} font-mono`}
                 />
                 {fieldErrors.cobranca ? (
                   <p className={errCls}>{fieldErrors.cobranca}</p>
                 ) : (
-                  <p className={hintCls}>Padrão 1 (boleto), o mesmo dos demais módulos.</p>
+                  <p className={hintCls}>Fixo em 1 (Boleto Safe2Pay), igual aos demais módulos.</p>
                 )}
               </div>
               <div>

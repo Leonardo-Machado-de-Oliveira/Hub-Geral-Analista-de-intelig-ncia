@@ -182,10 +182,18 @@ test('Token e Cartão sem Leitora: objetivo 02 e sem preço (tabela do Compy)', 
   }
 });
 
-test('objetivoDoPedido: com Leitora ignora o objetivo da tela; sem Leitora respeita', () => {
+test('objetivoDoPedido: fixo por produto (Leitora 01; Token/Cartão 02), ignora valor da tela', () => {
   const itens = (...c: number[]) => c.map((cProd) => ({ cProd }));
   assert.equal(midia.objetivoDoPedido(itens(5010221), { codigoObjetivo: 'C18' }), '01');
   assert.equal(midia.objetivoDoPedido(itens(5010221, 3689), { codigoObjetivo: 'C18' }), '01');
-  assert.equal(midia.objetivoDoPedido(itens(3689), { codigoObjetivo: 'C18' }), 'C18');
-  assert.equal(midia.objetivoDoPedido(itens(3689), { codigoObjetivo: '  ' }), '02');
+  assert.equal(midia.objetivoDoPedido(itens(3689), { codigoObjetivo: 'C18' }), '02');
+});
+
+test('Objetivo e cobrança antigos salvos no navegador são ignorados (cobrança sempre 1)', () => {
+  store.set(midia.MIDIA_PARAMS_STORAGE_KEY, JSON.stringify({ codigoObjetivo: 'C18', codigoCobranca: '99' }));
+  const p: any = midia.loadMidiaParams();
+  assert.equal(p.codigoCobranca, '1');
+  const ped = payloadDe({ TOKEN: 1 });
+  assert.equal(ped.codigoObjetivo, '02');
+  assert.equal(ped.dupList[0].codigoCobranca, '1');
 });

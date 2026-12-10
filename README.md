@@ -240,7 +240,7 @@ Gera pedidos de venda e-commerce de certificados e-PJ e e-PF no Compy. Acesso: *
 | Produto e-PF | código **pendente de definição**: a geração fica bloqueada. Para liberar, preencha `cProd` de `EPF` em `EPJ_EPF_PRODUTOS` (`src/lib/epjEpf.ts`). |
 | Identificação | `E_PJ_[protocolo]` (e-PJ) e `E_PF_[protocolo]` (e-PF), gerada automaticamente. Protocolo: letras e números, até 30 caracteres, em maiúsculas. |
 | Unidade | `qCom` = 1 (automático) |
-| Objetivo | `codigoObjetivo` = `09` |
+| Objetivo | `codigoObjetivo` = `01` (Venda E-commerce) |
 | Faturamento | `faturar` = `true`: o pedido é faturado e o Compy emite a NF. O número da NF é registrado no histórico quando vem no retorno; se não vier, a operação recebe o aviso "conferir NF no COMPY". |
 | Valor do produto | obrigatório (> 0, formato BR ou decimal). Enviado em `prodList` (`vUnCom` e `vProd`) e conferido no `vTot` do retorno. |
 | Cliente | CPF/CNPJ com dígito verificador (`cpf`/`cpfFaturamento` ou `cnpj`/`cnpjFaturamento`) |
