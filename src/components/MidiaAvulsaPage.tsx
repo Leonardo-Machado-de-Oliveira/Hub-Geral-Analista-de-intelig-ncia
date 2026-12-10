@@ -28,6 +28,7 @@ import {
   MIDIA_QTD_MAX,
   buildMidiaSavePedidoPayload,
   calcularComposicao,
+  objetivoDoPedido,
   encontrarProximoMidiaLivre,
   montarComponentes,
   rotuloSelecao,
@@ -195,7 +196,7 @@ export function MidiaAvulsaPage({
       cProdRaw: String(composicao.itens[0].cProd),
       qCom: composicao.itens[0].qCom,
       qComRaw: String(composicao.itens[0].qCom),
-      codigoObjetivo: params.codigoObjetivo,
+      codigoObjetivo: objetivoDoPedido(composicao.itens, params),
       codigoClassificacao: '',
       codigoCobranca: params.codigoCobranca,
       faturar: false,
@@ -513,9 +514,14 @@ export function MidiaAvulsaPage({
                         <input
                           type="text"
                           inputMode="decimal"
-                          value={precosRaw[String(c.cProd)] ?? ''}
+                          value={
+                            c.precoFixo !== undefined
+                              ? c.precoFixo.toFixed(2).replace('.', ',')
+                              : (precosRaw[String(c.cProd)] ?? '')
+                          }
                           onChange={(e) => handlePrecoChange(c.cProd, e.target.value)}
-                          disabled={isRunning}
+                          disabled={isRunning || c.precoFixo !== undefined}
+                          title={c.precoFixo !== undefined ? 'Preço fixo, não editável' : undefined}
                           placeholder="Compy"
                           className={`${inputCls} font-mono text-right`}
                         />
@@ -525,7 +531,12 @@ export function MidiaAvulsaPage({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs text-slate-700 dark:text-[#CBD5E1]">
-                    <span className="block font-semibold mb-1">codigoObjetivo</span>
+                    <span className="block font-semibold mb-1">
+                      codigoObjetivo{' '}
+                      <span className="font-normal text-slate-500 dark:text-slate-400">
+                        (Leitora sozinha usa 01; Leitora com outro produto usa 02)
+                      </span>
+                    </span>
                     <input
                       type="text"
                       value={params.codigoObjetivo}

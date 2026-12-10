@@ -33,12 +33,11 @@ export interface EpjEpfProduto {
 /**
  * Catálogo dos produtos.
  * - e-PJ: código 2173 (confirmado).
- * - e-PF: código PENDENTE DE DEFINIÇÃO. Não usar código provisório: quando o código
- *   for confirmado, basta preenchê-lo em `cProd` abaixo.
+ * - e-PF: código 3103 (definido pelo Leonardo no sistema corporativo; confirmar no Compy real).
  */
 export const EPJ_EPF_PRODUTOS: Record<EpjEpfProdutoId, EpjEpfProduto> = {
   EPJ: { id: 'EPJ', label: 'e-PJ', prefixo: 'E_PJ_', cProd: 2173 },
-  EPF: { id: 'EPF', label: 'e-PF', prefixo: 'E_PF_', cProd: null },
+  EPF: { id: 'EPF', label: 'e-PF', prefixo: 'E_PF_', cProd: 3103 },
 };
 
 export const EPJ_EPF_PRODUTO_IDS: EpjEpfProdutoId[] = ['EPJ', 'EPF'];

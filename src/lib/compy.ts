@@ -9,6 +9,7 @@ import type {
   HistoryEntry,
   ParsedSafeWebResponse,
 } from '@/src/types/compy';
+import { PdfError, base64ParaPdf, escolherPdf, pareceBase64Pdf } from '@/src/lib/pdf';
 
 export const CONFIG_STORAGE_KEY = 'safetitulo_compy_config_v1';
 export const HISTORY_STORAGE_KEY = 'safetitulo_historico_v1';
@@ -875,7 +876,8 @@ export function validateFormForCreate(inp: FormInputs): { ok: boolean; errors: s
 // =========================================================================
 // BOLETO & DOWNLOAD HELPERS
 // =========================================================================
-export function findBoletoLink(obj: unknown): string | null {
+/** Busca antiga por nome de campo; só é usada quando a busca por conteúdo (pdf.ts) não acha nada. */
+function findBoletoLinkPorNome(obj: unknown): string | null {
   const priorityKeys = ['boleto', 'Boleto', 'urlBoleto', 'linkBoleto', 'url', 'Url', 'link', 'pdfUrl'];
 
   function searchTop(target: unknown): string | null {
@@ -922,23 +924,28 @@ export function findBoletoLink(obj: unknown): string | null {
   return walk(obj, 0);
 }
 
+/** Acha o boleto: primeiro por conteúdo (Base64 de PDF ou URL em campo de documento), depois pelos nomes antigos. */
+export function findBoletoLink(obj: unknown): string | null {
+  return escolherPdf(obj)?.valor ?? findBoletoLinkPorNome(obj);
+}
+
 export function isSafeWebUrl(str: string): boolean {
-  return /^https?:\/\//i.test(str) || /^data:/i.test(str);
+  return /^https?:\/\//i.test(str) || /^data:application\/pdf/i.test(str);
 }
 
 export function isPureBase64(str: string): boolean {
+  if (pareceBase64Pdf(str)) return true;
   const cleaned = str.replace(/\s+/g, '');
   return cleaned.length > 200 && !/^https?:\/\//i.test(cleaned) && /^[A-Za-z0-9+/=]+$/.test(cleaned);
 }
 
+/** Decodifica o Base64 e confere que é PDF (lança PdfError). */
 export function base64ToPdfBlob(b64: string): Blob {
-  const cleaned = b64.replace(/\s+/g, '');
-  const binary = atob(cleaned);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new Blob([bytes], { type: 'application/pdf' });
+  return base64ParaPdf(b64);
+}
+
+function mensagemPdf(err: unknown, padrao: string): string {
+  return err instanceof PdfError ? err.message : padrao;
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {
@@ -974,9 +981,10 @@ export function openBoletoLink(
       const blob = base64ToPdfBlob(link);
       const url = URL.createObjectURL(blob);
       triggerNewTabAnchor(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
       return;
-    } catch {
-      notify('Não foi possível abrir o PDF base64.', 'danger');
+    } catch (err) {
+      notify(mensagemPdf(err, 'Não foi possível abrir o PDF.'), 'danger');
       return;
     }
   }
@@ -995,7 +1003,7 @@ export async function downloadBoletoPdf(
   if (!link) return;
   const safeName = `boleto-${(xPed || 'titulo').replace(/[^A-Za-z0-9_\-.]/g, '_')}.pdf`;
 
-  if (/^data:/i.test(link)) {
+  if (/^data:application\/pdf/i.test(link)) {
     const a = document.createElement('a');
     a.href = link;
     a.download = safeName;
@@ -1010,8 +1018,8 @@ export async function downloadBoletoPdf(
       const blob = base64ToPdfBlob(link);
       triggerBlobDownload(blob, safeName);
       return;
-    } catch {
-      notify('Falha ao converter base64 para PDF.', 'danger');
+    } catch (err) {
+      notify(mensagemPdf(err, 'Falha ao converter o Base64 para PDF.'), 'danger');
       return;
     }
   }
@@ -1045,35 +1053,61 @@ export function loadHistory(): HistoryEntry[] {
   }
 }
 
+/** Textos de Base64 longos (PDF) não vão para o histórico: o PDF é buscado de novo no ws.Titulo. */
+const BASE64_LONGO = /(?:[A-Za-z0-9+/=_-]|\\[rn]){2000,}/g;
+const LIMITE_LINK_HISTORICO = 2048;
+
+function podarBase64<T>(valor: T): T {
+  if (typeof valor === 'string') {
+    return valor.replace(BASE64_LONGO, (m) => `[conteúdo omitido: ${m.length} caracteres]`) as unknown as T;
+  }
+  if (Array.isArray(valor)) return valor.map(podarBase64) as unknown as T;
+  if (valor && typeof valor === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(valor as Record<string, unknown>)) out[k] = podarBase64(v);
+    return out as T;
+  }
+  return valor;
+}
+
+export function enxugarEntradaHistorico(entry: HistoryEntry): HistoryEntry {
+  const link = entry.boletoLink;
+  const linkGuardavel = link && link.length <= LIMITE_LINK_HISTORICO && !isPureBase64(link) ? link : null;
+  const podada = podarBase64({ ...entry, boletoLink: null });
+  const execution = podada.execution
+    ? {
+        ...podada.execution,
+        result: podada.execution.result ? { ...podada.execution.result, boletoLink: linkGuardavel } : null,
+      }
+    : undefined;
+  return {
+    ...podada,
+    boletoLink: linkGuardavel,
+    pdfNaoSalvo: Boolean(link) && !linkGuardavel ? true : undefined,
+    execution,
+  };
+}
+
+/**
+ * Grava no histórico sem NUNCA lançar exceção: o histórico é um recurso auxiliar e não pode
+ * transformar uma emissão bem-sucedida em erro (cota do localStorage estourada, etc.).
+ */
 export function saveHistoryEntry(entry: HistoryEntry): HistoryEntry[] {
-  const list = loadHistory();
-  list.unshift(entry);
-  const trimmed = list.slice(0, 50);
-  try {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Fallback if localStorage quota is exceeded by large raw payloads: trim stored execution bodies on older entries
-    const compact = trimmed.map((item, idx) =>
-      idx === 0 ? item : { ...item, execution: undefined }
-    );
+  const lista = [enxugarEntradaHistorico(entry), ...loadHistory()].slice(0, 50);
+  const tentativas: HistoryEntry[][] = [
+    lista,
+    lista.slice(0, 20).map((item, idx) => (idx === 0 ? item : { ...item, execution: undefined })),
+    lista.slice(0, 5).map((item) => ({ ...item, execution: undefined })),
+  ];
+  for (const candidata of tentativas) {
     try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(compact));
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(candidata));
+      return candidata;
     } catch {
-      const minimal = trimmed.slice(0, 20).map((item) => ({
-        when: item.when,
-        xPed: item.xPed,
-        valorDisplay: item.valorDisplay,
-        status: item.status,
-        boletoLink: item.boletoLink,
-        mode: item.mode,
-        clienteMasked: item.clienteMasked,
-        durationMs: item.durationMs,
-        vencYmd: item.vencYmd,
-      }));
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(minimal));
+      // tenta uma versão menor
     }
   }
-  return loadHistory();
+  return lista; // não persistiu, mas a emissão segue valendo
 }
 
 export function clearHistoryStorage(): void {
