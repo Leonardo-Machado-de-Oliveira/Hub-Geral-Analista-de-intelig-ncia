@@ -534,7 +534,7 @@ export function MidiaAvulsaPage({
                     <span className="block font-semibold mb-1">
                       codigoObjetivo{' '}
                       <span className="font-normal text-slate-500 dark:text-slate-400">
-                        (Leitora sozinha usa 01; Leitora com outro produto usa 02)
+                        (com Leitora o objetivo é sempre 01)
                       </span>
                     </span>
                     <input

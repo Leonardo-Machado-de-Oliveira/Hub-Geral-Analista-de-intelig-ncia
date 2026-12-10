@@ -131,7 +131,7 @@ test('B3: mídias parte de 35408 e pula os já usados por outras pessoas', async
 });
 
 
-// --- Mídia avulsa: Leitora (objetivo 01 sozinha, 02 misturada; preço fixo 150) ----------
+// --- Mídia avulsa: Leitora (objetivo 01 sozinha ou misturada; preço fixo 150) ----------
 const cliente = compy.validateCpfCnpj('11144477735');
 
 function payloadDe(selecao: Record<string, number>, precos: Record<string, number> = {}): any {
@@ -164,10 +164,10 @@ test('Leitora com preço salvo na tela: o preço fixo de 150 prevalece', () => {
   assert.equal(p.prodList[0].vUnCom, 150);
 });
 
-test('Leitora misturada com Cartão/Token: objetivo 02, e só a Leitora leva preço', () => {
+test('Leitora misturada com Cartão/Token: objetivo 01 (Compy recusa 02), e só a Leitora leva preço', () => {
   for (const outro of ['CARTAO', 'TOKEN']) {
     const p = payloadDe({ LEITORA: 1, [outro]: 1 });
-    assert.equal(p.codigoObjetivo, '02', outro);
+    assert.equal(p.codigoObjetivo, '01', outro);
     const leitora = p.prodList.find((i: any) => i.cProd === 5010221);
     assert.equal(leitora.vUnCom, 150);
     for (const i of p.prodList.filter((i: any) => i.cProd !== 5010221)) assert.equal(i.vUnCom, undefined);
@@ -182,10 +182,10 @@ test('Token e Cartão sem Leitora: objetivo 02 e sem preço (tabela do Compy)', 
   }
 });
 
-test('objetivoDoPedido: misto ignora o objetivo configurado na tela; sem Leitora respeita', () => {
+test('objetivoDoPedido: com Leitora ignora o objetivo da tela; sem Leitora respeita', () => {
   const itens = (...c: number[]) => c.map((cProd) => ({ cProd }));
   assert.equal(midia.objetivoDoPedido(itens(5010221), { codigoObjetivo: 'C18' }), '01');
-  assert.equal(midia.objetivoDoPedido(itens(5010221, 3689), { codigoObjetivo: 'C18' }), '02');
+  assert.equal(midia.objetivoDoPedido(itens(5010221, 3689), { codigoObjetivo: 'C18' }), '01');
   assert.equal(midia.objetivoDoPedido(itens(3689), { codigoObjetivo: 'C18' }), 'C18');
   assert.equal(midia.objetivoDoPedido(itens(3689), { codigoObjetivo: '  ' }), '02');
 });
