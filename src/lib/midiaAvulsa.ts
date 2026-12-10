@@ -58,17 +58,16 @@ export const MIDIA_PRODUTOS: MidiaProduto[] = [
 
 /**
  * Objetivo do pedido no Compy:
- * - Leitora SOZINHA é Venda E-commerce (01);
- * - qualquer pedido com Token/Cartão (inclusive misturado com Leitora) é Prestação de Serviço E-commerce (02),
- *   ou o valor configurado na tela (padrão 02).
+ * - qualquer pedido com Leitora (produto, tipo 00) usa Venda E-commerce (01), sozinha ou misturada;
+ *   o Compy recusa a Leitora no objetivo 02 ("só serviços, tipo 09") e manda usar o objetivo para
+ *   produtos quando o pedido tem produto + serviço (teste real de 10/12);
+ * - Token/Cartão sem Leitora: valor configurado na tela (padrão 02, Prestação de Serviço).
+ * Pedido misto em 01 depende do cadastro do objetivo 01 no Compy aceitar os serviços (a confirmar).
  */
-export const OBJETIVO_LEITORA_SOZINHA = '01';
+export const OBJETIVO_COM_LEITORA = '01';
 
 export function objetivoDoPedido(itens: Array<{ cProd: number }>, params: { codigoObjetivo: string }): string {
-  const soLeitora = itens.length > 0 && itens.every((i) => i.cProd === CPROD_LEITORA);
-  if (soLeitora) return OBJETIVO_LEITORA_SOZINHA;
-  const temLeitora = itens.some((i) => i.cProd === CPROD_LEITORA);
-  if (temLeitora) return '02'; // misturado com outro produto: regra antiga do hub, não depende da tela
+  if (itens.some((i) => i.cProd === CPROD_LEITORA)) return OBJETIVO_COM_LEITORA;
   return params.codigoObjetivo.trim() || '02';
 }
 
