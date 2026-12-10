@@ -61,14 +61,16 @@ export const MIDIA_PRODUTOS: MidiaProduto[] = [
  * - qualquer pedido com Leitora (produto, tipo 00) usa Venda E-commerce (01), sozinha ou misturada;
  *   o Compy recusa a Leitora no objetivo 02 ("só serviços, tipo 09") e manda usar o objetivo para
  *   produtos quando o pedido tem produto + serviço (teste real de 10/12);
- * - Token/Cartão sem Leitora: valor configurado na tela (padrão 02, Prestação de Serviço).
+ * - Token/Cartão sem Leitora: 02 (Prestação de Serviço E-commerce).
  * Pedido misto em 01 depende do cadastro do objetivo 01 no Compy aceitar os serviços (a confirmar).
  */
 export const OBJETIVO_COM_LEITORA = '01';
 
-export function objetivoDoPedido(itens: Array<{ cProd: number }>, params: { codigoObjetivo: string }): string {
-  if (itens.some((i) => i.cProd === CPROD_LEITORA)) return OBJETIVO_COM_LEITORA;
-  return params.codigoObjetivo.trim() || '02';
+export const OBJETIVO_TOKEN_CARTAO = '02';
+
+/** O objetivo é fixo por produto (não depende mais de valor salvo no navegador nem da tela). */
+export function objetivoDoPedido(itens: Array<{ cProd: number }>, _params?: { codigoObjetivo: string }): string {
+  return itens.some((i) => i.cProd === CPROD_LEITORA) ? OBJETIVO_COM_LEITORA : OBJETIVO_TOKEN_CARTAO;
 }
 
 export function getMidiaProduto(id: MidiaProdutoId | ''): MidiaProduto | null {
@@ -196,18 +198,8 @@ export const MIDIA_PARAMS_PADRAO: MidiaParams = {
 };
 
 export function loadMidiaParams(): MidiaParams {
-  try {
-    const raw = localStorage.getItem(MIDIA_PARAMS_STORAGE_KEY);
-    const obj = raw ? JSON.parse(raw) : {};
-    const pick = (v: unknown, padrao: string) =>
-      typeof v === 'string' && v.trim() !== '' ? v.trim() : padrao;
-    return {
-      codigoObjetivo: pick(obj?.codigoObjetivo, MIDIA_PARAMS_PADRAO.codigoObjetivo),
-      codigoCobranca: pick(obj?.codigoCobranca, MIDIA_PARAMS_PADRAO.codigoCobranca),
-    };
-  } catch {
-    return { ...MIDIA_PARAMS_PADRAO };
-  }
+  // Objetivo (por produto) e cobrança (Boleto) são fixos: valores antigos salvos no navegador são ignorados.
+  return { ...MIDIA_PARAMS_PADRAO };
 }
 
 export function saveMidiaParams(params: MidiaParams): void {
@@ -288,7 +280,7 @@ export function buildMidiaSavePedidoPayload(inp: MidiaPedidoInput) {
     dVenc: formatDateBR(inp.vencYmd),
     podeEnviarImediatamente: true,
   };
-  dup.codigoCobranca = inp.params.codigoCobranca.trim() || MIDIA_PARAMS_PADRAO.codigoCobranca;
+  dup.codigoCobranca = MIDIA_PARAMS_PADRAO.codigoCobranca;
   pedido.dupList = [dup];
 
   return { pedidoList: [pedido], sincrono: true };

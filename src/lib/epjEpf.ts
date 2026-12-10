@@ -28,6 +28,8 @@ export interface EpjEpfProduto {
    * a geração fica bloqueada para o produto até o código ser preenchido aqui.
    */
   cProd: number | null;
+  /** Valor sugerido ao selecionar o produto na tela (R$); pode ser alterado. */
+  valorSugerido: number;
 }
 
 /**
@@ -36,8 +38,8 @@ export interface EpjEpfProduto {
  * - e-PF: código 3103 (definido pelo Leonardo no sistema corporativo; confirmar no Compy real).
  */
 export const EPJ_EPF_PRODUTOS: Record<EpjEpfProdutoId, EpjEpfProduto> = {
-  EPJ: { id: 'EPJ', label: 'e-PJ', prefixo: 'E_PJ_', cProd: 2173 },
-  EPF: { id: 'EPF', label: 'e-PF', prefixo: 'E_PF_', cProd: 3103 },
+  EPJ: { id: 'EPJ', label: 'e-PJ', prefixo: 'E_PJ_', cProd: 2173, valorSugerido: 295 },
+  EPF: { id: 'EPF', label: 'e-PF', prefixo: 'E_PF_', cProd: 3103, valorSugerido: 195 },
 };
 
 export const EPJ_EPF_PRODUTO_IDS: EpjEpfProdutoId[] = ['EPJ', 'EPF'];
@@ -50,8 +52,8 @@ export function produtoDisponivel(id: EpjEpfProdutoId): boolean {
 /** Unidade (qCom) obrigatória: 1. */
 export const EPJ_EPF_UNIDADE = 1;
 
-/** Código de objetivo enviado no pedido e-PJ / e-PF no COMPY (em teste com 09). */
-export const EPJ_EPF_CODIGO_OBJETIVO = '09';
+/** Objetivo do pedido e-PJ / e-PF no Compy: 01 = Venda E-commerce (igual ao sistema corporativo). */
+export const EPJ_EPF_CODIGO_OBJETIVO = '01';
 
 /**
  * Pedidos e-PJ/e-PF são faturados na criação: o Compy emite a NF.
